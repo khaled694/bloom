@@ -1,0 +1,66 @@
+:root {
+  --bg: #fcf9f0;
+  --paper: #fffefa;
+  --ink: #24382e;
+  --muted: #5e6e64;
+  --line: #e4e6d9;
+  --green: #286c57;
+  --green-ink: #286c57;
+  --on: #ffffff;
+  --soft: #deebdc;
+  --lilac: #e7ddfa;
+  --mint: #d4efdf;
+  --peach: #ffdfce;
+  --yellow: #f9e6ac;
+  --blue: #d8eaf9;
+  --hero: #dce9c7;
+  --hero-ink: #203b2c;
+  --hero-muted: #4e6545;
+  --track: #e8e3d4;
+  --again: #e57a5c;
+  --hard: #d9a92a;
+  --good: #36866e;
+  --easy: #69a9dc;
+  --danger: #a3472b;
+  --shadow: 0 6px 24px #293e2212;
+  --radius: 21px;
+  --font-head: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
+  --font-body: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', Consolas, monospace;
+  --read-size: 16px;
+  --accent: var(--green);
+  color-scheme: light;
+}
+
+:root.dark {
+  --bg: #14231d;
+  --paper: #22352c;
+  --ink: #f4f3e7;
+  --muted: #b7c8b9;
+  --line: #3a5045;
+  --green: #a6e4c1;
+  --green-ink: #a6e4c1;
+  --on: #14231d;
+  --soft: #2f4c3b;
+  --lilac: #3d3450;
+  --mint: #2a4b3e;
+  --peach: #573a31;
+  --yellow: #4f4224;
+  --blue: #2c4257;
+  --hero: #2e4a37;
+  --hero-ink: #f4f3e7;
+  --hero-muted: #c5d9c0;
+  --track: #2b4136;
+  --danger: #f7b9a3;
+  --shadow: 0 8px 26px #0003;
+  color-scheme: dark;
+}
+
+/* Subject palette (works in both themes) */
+:root {
+  --c-lav: #a992e3;
+  --c-mint: #5fb08e;
+  --c-peach: #f18f72;
+  --c-blue: #69a9dc;
+  --c-yellow: #e0b23e;
+}
