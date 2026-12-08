@@ -41,7 +41,7 @@ npm run build       # type-check and build the web bundle
 | Where | Keys |
 |---|---|
 | Anywhere | Ctrl K search & commands (type `>` for commands) · Ctrl Shift B quick add · Ctrl Shift N create |
-| Study | Space flip · 1 Again · 2 Hard · 3 Good · 4 Easy · Ctrl Z undo · E edit · F flag · Esc leave |
+| Study | Space flip · 1 Again · 2 Hard · 3 Good · 4 Easy · Ctrl Z undo · E edit · F flag · R hear it (Shift R slowly) · Esc leave |
 | Quiz | 1–4 answer · Enter next |
 
 ## Privacy

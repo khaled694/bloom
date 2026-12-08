@@ -10,6 +10,8 @@ import { notify, useUI } from '../store/ui'
 import { Modal, Progress } from '../components/ui'
 import { SubjectGlyph } from '../components/Art'
 import { formatDuration } from '../lib/dates'
+import { speak, subjectLang } from '../lib/speech'
+import { SpeakButton } from '../components/Speak'
 
 const LEARN_AHEAD = 20 * 60_000
 const RATE_CLASS: Record<Rate, string> = { 1: 'r-again', 2: 'r-hard', 3: 'r-good', 4: 'r-easy' }
@@ -47,6 +49,12 @@ export default function Study() {
   }, [card, settings.retention])
 
   useEffect(() => { shownAt.current = Date.now() }, [idx])
+  useEffect(() => {
+    if (!settings.autoSpeak || !card) return
+    const l = subjectLang(subjects[card.subjectId])
+    if (l) speak(card.front, l)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [card?.id, idx, settings.autoSpeak])
 
   const rate = useCallback(async (r: Rate) => {
     if (!card || !show) return
@@ -107,6 +115,7 @@ export default function Study() {
       if (show && ['1', '2', '3', '4'].includes(e.key)) { e.preventDefault(); rate(Number(e.key) as Rate) }
       if (e.key.toLowerCase() === 'e' && card) { e.preventDefault(); setEditing(true) }
       if (e.key.toLowerCase() === 'f' && card) { e.preventDefault(); toggleFlag() }
+      if (e.key.toLowerCase() === 'r' && card) { e.preventDefault(); speak(card.front, subjectLang(subjects[card.subjectId]), { slow: e.shiftKey }) }
       if (e.key === 'Escape') nav(-1)
     }
     window.addEventListener('keydown', onKey)
@@ -114,6 +123,7 @@ export default function Study() {
   })
 
   const subject = card ? subjects[card.subjectId] : subjectId ? subjects[subjectId] : undefined
+  const lang = subjectLang(subject)
   const dark = resolvedDark(settings.theme)
 
   if (queue === null) return <div className="studywrap"><p className="muted" style={{ padding: 40 }}>Getting your cards ready…</p></div>
@@ -159,6 +169,13 @@ export default function Study() {
             <div className="flash-body" key={`${card.id}-${show}`}>
               {subject && <div className="flash-icon decor"><SubjectGlyph icon={subject.icon} size={30} /></div>}
               <h2>{card.front}</h2>
+              {lang && (
+                <div className="row" style={{ justifyContent: 'center', gap: 6, marginTop: 10 }}>
+                  <SpeakButton text={card.front} lang={lang} label="Hear it (R)" small />
+                  <SpeakButton text={card.front} lang={lang} label="Hear it slowly (Shift R)" slow small>Slow</SpeakButton>
+                  <SpeakButton text={card.front} lang={lang} label="Hear the spelling" spell small>Spell</SpeakButton>
+                </div>
+              )}
               {card.code && <pre className="code">{card.code}</pre>}
               {card.imageFront && <img src={card.imageFront} alt="" />}
               {show ? (
@@ -194,7 +211,7 @@ export default function Study() {
         ) : (
           <button className="btn wide" style={{ maxWidth: 340, padding: 16, fontSize: 16 }} onClick={() => setShow(true)}>Reveal answer <span className="kbd" style={{ color: 'var(--ink)' }}>Space</span></button>
         )}
-        <p className="small muted" style={{ marginTop: 14 }}>Intervals come from FSRS for this exact card. Space flip · 1–4 rate · Ctrl Z undo · E edit · F flag</p>
+        <p className="small muted" style={{ marginTop: 14 }}>Intervals come from FSRS for this exact card. Space flip · 1–4 rate · Ctrl Z undo · E edit · F flag{lang ? ' · R hear it' : ''}</p>
       </div>
 
       {editing && card && (

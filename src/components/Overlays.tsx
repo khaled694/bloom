@@ -11,6 +11,8 @@ import { addCard, createSubject, existingFronts, normText } from '../db/ops'
 import type { SubjectColor, SubjectIcon } from '../db/types'
 import { backFromInfo, lookupWithTranslation, type WordInfo } from '../lib/dictionary'
 import { useSubjects } from '../hooks/data'
+import { LANGUAGES, subjectLang } from '../lib/speech'
+import { SpeakButton } from './Speak'
 
 export function Overlays() {
   const overlay = useUI((s) => s.overlay)
@@ -118,10 +120,11 @@ function NewDeckDialog() {
   const [description, setDescription] = useState('')
   const [color, setColor] = useState<SubjectColor>('lav')
   const [icon, setIcon] = useState<SubjectIcon>('book')
+  const [lang, setLang] = useState<string | null>(null)
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!name.trim()) return
-    const id = await createSubject({ name: name.trim(), description: description.trim() || 'New subject', color, icon })
+    const id = await createSubject({ name: name.trim(), description: description.trim() || 'New subject', color, icon, lang: lang ?? subjectLang({ name }) })
     close()
     notify('New subject created')
     nav(`/deck/${id}`)
@@ -147,6 +150,9 @@ function NewDeckDialog() {
             ))}
           </div>
         </div>
+        <label className="field"><span>Pronunciation</span>
+          <select value={lang ?? subjectLang({ name })} onChange={(e) => setLang(e.target.value)}>{LANGUAGES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+        </label>
         <button className="btn wide" type="submit">Create subject</button>
       </form>
     </Modal>
@@ -208,6 +214,7 @@ export function QuickAdd() {
   return (
     <Modal title="Quick add" onClose={close}>
       <p className="small muted">Copy a word anywhere, then press <span className="kbd">Ctrl</span> <span className="kbd">Shift</span> <span className="kbd">B</span>. Bloom fills in the meaning.</p>
+      <div className="row" style={{ justifyContent: 'flex-end', marginBottom: -8 }}><SpeakButton text={word} lang={subjectLang(subjects?.find((s) => s.id === deck))} small /></div>
       <label className="field"><span>Word or phrase</span><input value={word} onChange={(e) => setWord(e.target.value)} placeholder="e.g. ephemeral" onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) save() }} /></label>
       {busy && <p className="small muted">Looking it up…</p>}
       {info && (info.phonetic || info.partOfSpeech) && <p className="small muted">{[info.partOfSpeech, info.phonetic].filter(Boolean).join(' · ')}</p>}

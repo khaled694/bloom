@@ -18,6 +18,7 @@ const Settings = lazy(() => import('./pages/Settings'))
 const PracticeHub = lazy(() => import('./pages/Practice').then((m) => ({ default: m.PracticeHub })))
 const Quiz = lazy(() => import('./pages/Practice').then((m) => ({ default: m.Quiz })))
 const Match = lazy(() => import('./pages/Practice').then((m) => ({ default: m.Match })))
+const Spell = lazy(() => import('./pages/Practice').then((m) => ({ default: m.Spell })))
 const ExamsHub = lazy(() => import('./pages/Exams').then((m) => ({ default: m.ExamsHub })))
 const ExamRun = lazy(() => import('./pages/Exams').then((m) => ({ default: m.ExamRun })))
 
@@ -59,6 +60,7 @@ export default function App() {
             <Route path="practice" element={<PracticeHub />} />
             <Route path="practice/quiz" element={<Quiz />} />
             <Route path="practice/match" element={<Match />} />
+            <Route path="practice/spell" element={<Spell />} />
             <Route path="exams" element={<ExamsHub />} />
             <Route path="exams/run" element={<ExamRun />} />
             <Route path="garden" element={<Garden />} />

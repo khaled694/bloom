@@ -20,7 +20,13 @@ Bloom is a local-first learning app for Windows (mobile later): flashcards with 
 7. **Settings** — theme, mode, accent, reading size, density, motion, companion, retention, new cards/day, export/import, remove sample decks
 8. **Packaging** — Tauri config, Windows build workflow, README
 
+## Done in v0.2
+- Read-aloud pronunciation per subject language (speaker buttons, R key, slow, letter-by-letter spelling, optional auto read)
+- Listen & spell game with letter-level feedback
+
 ## Later
+- Smarter exams: weight weak cards, distractors of the same kind, typed answers, imported question banks
+- Real recorded pronunciations from the dictionary when online
 - Photo → cards (on-device text recognition), picture cards with hidden labels
 - Browser extension (Chrome/Edge) sending words to Bloom
 - Sprout AI explanations (needs an AI key), Arabic RTL interface, Android/iOS builds

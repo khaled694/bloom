@@ -9,6 +9,8 @@ import { isMature } from '../lib/scheduler'
 import { shortDate } from '../lib/dates'
 import { notify } from '../store/ui'
 import type { Card, SubjectColor } from '../db/types'
+import { LANGUAGES, subjectLang } from '../lib/speech'
+import { SpeakButton } from '../components/Speak'
 
 type Filter = 'All' | 'Due' | 'New' | 'Flagged' | 'Suspended' | 'With pictures'
 
@@ -97,6 +99,7 @@ export default function Deck() {
           <div className="listrow" key={c.id} id={`card-${c.id}`} style={highlight === c.id ? { background: 'var(--soft)' } : undefined}>
             <span className="chip">{String(list.length - i).padStart(2, '0')}</span>
             {(c.imageFront || c.imageBack) && <ImageIcon size={18} className="muted" aria-label="Has a picture" />}
+            <SpeakButton text={c.front} lang={subjectLang(subject)} small />
             <div className="grow"><strong>{c.front}</strong><small style={{ display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.back}</small></div>
             {c.flagged && <Flag size={16} aria-label="Flagged" color="var(--hard)" />}
             <span className="small muted desktop-only" style={{ minWidth: 80, textAlign: 'right' }}>{dueLabel(c)}</span>
@@ -106,19 +109,20 @@ export default function Deck() {
         ))}
       </section>
 
-      {editingSubject && <SubjectSettings id={subject.id} name={subject.name} description={subject.description} color={subject.color} onClose={() => setEditingSubject(false)} onDeleted={() => nav('/library')} />}
+      {editingSubject && <SubjectSettings id={subject.id} name={subject.name} description={subject.description} color={subject.color} lang={subjectLang(subject)} onClose={() => setEditingSubject(false)} onDeleted={() => nav('/library')} />}
     </>
   )
 }
 
-function SubjectSettings({ id, name: n0, description: d0, color: c0, onClose, onDeleted }: { id: string; name: string; description: string; color: SubjectColor; onClose: () => void; onDeleted: () => void }) {
+function SubjectSettings({ id, name: n0, description: d0, color: c0, lang: l0, onClose, onDeleted }: { id: string; name: string; description: string; color: SubjectColor; lang: string; onClose: () => void; onDeleted: () => void }) {
+  const [lang, setLang] = useState(l0)
   const [name, setName] = useState(n0)
   const [description, setDescription] = useState(d0)
   const [color, setColor] = useState<SubjectColor>(c0)
   const [confirm, setConfirm] = useState(false)
   return (
     <Modal title="Edit subject" onClose={onClose}>
-      <form onSubmit={async (e) => { e.preventDefault(); await updateSubject(id, { name, description, color }); notify('Subject saved'); onClose() }}>
+      <form onSubmit={async (e) => { e.preventDefault(); await updateSubject(id, { name, description, color, lang }); notify('Subject saved'); onClose() }}>
         <label className="field"><span>Name</span><input value={name} onChange={(e) => setName(e.target.value)} required /></label>
         <label className="field"><span>Description</span><input value={description} onChange={(e) => setDescription(e.target.value)} /></label>
         <div className="field"><span>Color</span><div className="row wrap" role="radiogroup" aria-label="Color">
@@ -126,6 +130,9 @@ function SubjectSettings({ id, name: n0, description: d0, color: c0, onClose, on
             <button type="button" key={c} role="radio" aria-checked={color === c} aria-label={c} className={c} onClick={() => setColor(c)} style={{ width: 42, height: 42, borderRadius: 13, border: `3px solid ${color === c ? 'var(--green)' : 'transparent'}`, fontWeight: 800 }}>{color === c ? '✓' : ''}</button>
           ))}
         </div></div>
+        <label className="field"><span>Pronunciation (read the front of cards aloud)</span>
+          <select value={lang} onChange={(e) => setLang(e.target.value)}>{LANGUAGES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+        </label>
         <button className="btn wide" type="submit">Save</button>
       </form>
       <div className="section" style={{ borderTop: '1px solid var(--line)', paddingTop: 16 }}>

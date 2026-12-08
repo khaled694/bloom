@@ -8,6 +8,8 @@ import { useSubjects } from '../hooks/data'
 import { ImageField } from '../components/ImageField'
 import { notify } from '../store/ui'
 import type { Card } from '../db/types'
+import { subjectLang } from '../lib/speech'
+import { SpeakButton } from '../components/Speak'
 
 export default function CardEditor() {
   const { id } = useParams()
@@ -95,7 +97,7 @@ export default function CardEditor() {
           </div>
         </form>
         <div className="card" style={{ position: 'sticky', top: 90 }}>
-          <div className="section-title"><h3>Live preview</h3><button className="link" onClick={() => setFlip((f) => !f)}>Flip card</button></div>
+          <div className="section-title"><h3>Live preview</h3><div className="row" style={{ gap: 8 }}><SpeakButton text={front} lang={subjectLang(subjects?.find((s) => s.id === subjectId))} small /><button className="link" onClick={() => setFlip((f) => !f)}>Flip card</button></div></div>
           <div style={{ border: '1px solid var(--line)', background: 'var(--paper)', borderRadius: 22, minHeight: 220, display: 'grid', placeContent: 'center', textAlign: 'center', padding: 24, boxShadow: '0 7px 0 var(--soft), 0 12px 0 var(--lilac)' }}>
             <div className="eyebrow muted">{flip ? 'Answer' : 'Question'}</div>
             <h2 style={{ marginTop: 12, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{flip ? back || 'Your answer goes here' : front || 'Your question goes here'}</h2>

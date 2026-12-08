@@ -75,3 +75,17 @@ describe('study engine', () => {
     expect(dayStart(t + DAY)).toBe(new Date(2026, 11, 8, 4, 0).getTime())
   })
 })
+
+import { markLetters } from '../pages/Practice'
+import { spellOut } from './speech'
+describe('spelling', () => {
+  it('marks only the wrong letter, even with a missing letter', () => {
+    const wrong = (t: string, x: string) => markLetters(t, x).filter((l) => !l.ok).map((l) => l.ch).join('')
+    expect(wrong('to put up with', 'to put up witx')).toBe('h')
+    expect(wrong('resilient', 'resilent')).toBe('i')
+    expect(wrong('to put up with', 'put up with')).toBe('')
+  })
+  it('spells words letter by letter', () => {
+    expect(spellOut('put up')).toBe('p, u, t. u, p')
+  })
+})

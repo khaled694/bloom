@@ -9,6 +9,7 @@ export interface Subject {
   icon: SubjectIcon
   createdAt: number
   sample?: boolean
+  lang?: string // BCP-47 language for read-aloud, '' = off
 }
 
 /** FSRS memory state, stored flat with dates as epoch milliseconds. */

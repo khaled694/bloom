@@ -17,6 +17,7 @@ export interface Settings {
   sprout: boolean
   achievements: boolean
   sound: boolean
+  autoSpeak: boolean
   retention: number // 0.8–0.97
   newPerDay: number
   captureDeckId: string | null
@@ -36,6 +37,7 @@ export const useSettings = create<Settings>()(
       sprout: true,
       achievements: true,
       sound: false,
+      autoSpeak: false,
       retention: 0.9,
       newPerDay: 20,
       captureDeckId: null,

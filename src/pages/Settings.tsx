@@ -78,6 +78,7 @@ export default function Settings() {
             <h2>Companion and calm</h2>
             <Toggle label="Show Sprout" help="The companion button. Sprout only speaks when you ask." value={s.sprout} onChange={(sprout) => s.set({ sprout })} />
             <Toggle label="Achievements and celebrations" help="Hidden automatically in Focus mode and exams." value={s.achievements} onChange={(achievements) => s.set({ achievements })} />
+            <Toggle label="Read new cards aloud" help="In language subjects, Bloom says the word when each card appears. Press R any time to hear it." value={s.autoSpeak} onChange={(autoSpeak) => s.set({ autoSpeak })} />
             <Toggle label="Sound effects" help="Soft taps on flip and answer." value={s.sound} onChange={(sound) => s.set({ sound })} />
           </div>
           <div className="card">
