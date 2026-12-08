@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { CalendarDays, ChartColumn, FileText, Flame, LayoutGrid, Library, Moon, Play, Plus, Search, Settings as Cog, Sprout, Sun } from 'lucide-react'
 import { DOT, Logo } from './Art'
@@ -8,6 +8,7 @@ import { useSubjects, useLogs } from '../hooks/data'
 import { resolvedDark, useSettings } from '../store/settings'
 import { useUI } from '../store/ui'
 import { dayStart, DAY } from '../lib/dates'
+import { dailyUpdateCheck, openExternal, type UpdateInfo } from '../lib/updates'
 
 const NAV = [
   { to: '/', label: 'Overview', icon: LayoutGrid, end: true },
@@ -41,6 +42,8 @@ export function Layout() {
   const streak = useStudyStreak()
   const dark = resolvedDark(theme)
   const immersive = loc.pathname.startsWith('/study') || loc.pathname.startsWith('/exams/run')
+  const [update, setUpdate] = useState<UpdateInfo | null>(null)
+  useEffect(() => { dailyUpdateCheck().then(setUpdate) }, [])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -102,6 +105,14 @@ export function Layout() {
               <button className="btn" onClick={() => open('create')}><Plus size={18} aria-hidden />Create</button>
             </div>
           </header>
+          {update && (
+            <div role="status" className="row wrap" style={{ margin: '14px 32px 0', padding: '12px 16px', borderRadius: 14, background: 'var(--mint)', gap: 10 }}>
+              <strong className="grow">Bloom {update.version} is ready.</strong>
+              <button className="btn" onClick={() => openExternal(update.url)}>Download update</button>
+              <button className="link" onClick={() => openExternal(update.page)}>What’s new</button>
+              <button className="iconbtn" aria-label="Dismiss update notice" onClick={() => setUpdate(null)}>✕</button>
+            </div>
+          )}
           <main id="main" className="content"><Outlet /></main>
         </div>
       </div>

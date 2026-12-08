@@ -33,6 +33,7 @@ export interface NewCardInput {
   code?: string
   imageFront?: string
   imageBack?: string
+  choices?: string[]
   tags?: string[]
   source?: CardSource
 }
@@ -47,6 +48,7 @@ export function buildCard(input: NewCardInput, now = Date.now()): Card {
     code: input.code?.trim() || undefined,
     imageFront: input.imageFront,
     imageBack: input.imageBack,
+    choices: input.choices?.map((c) => c.trim()).filter(Boolean),
     tags: input.tags ?? [],
     suspended: false,
     flagged: false,
