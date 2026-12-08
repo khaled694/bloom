@@ -2,17 +2,17 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Check, Layers, Shapes, Sparkles, Timer, Volume2 } from 'lucide-react'
 import { db } from '../db/db'
-import type { Card, Subject } from '../db/types'
+import type { Card, ReviewLog, Subject } from '../db/types'
 import { useSubjectStats } from '../hooks/data'
-import { buildQuiz, shortAnswer, shuffle, type Question } from '../lib/quiz'
+import { buildQuiz, shortAnswer, shuffle } from '../lib/quiz'
 import { Empty, Progress, SubjectTile } from '../components/ui'
 import { canSpeak, speak, subjectLang } from '../lib/speech'
 
 function useSubjectCards(subjectId: string | null) {
-  const [data, setData] = useState<{ cards: Card[]; all: Card[]; subject?: Subject } | null>(null)
+  const [data, setData] = useState<{ cards: Card[]; all: Card[]; logs: ReviewLog[]; subject?: Subject } | null>(null)
   useEffect(() => {
-    Promise.all([db.cards.toArray(), subjectId ? db.subjects.get(subjectId) : Promise.resolve(undefined)]).then(([all, subject]) => {
-      setData({ all, subject, cards: subjectId ? all.filter((c) => c.subjectId === subjectId) : all })
+    Promise.all([db.cards.toArray(), subjectId ? db.subjects.get(subjectId) : Promise.resolve(undefined), db.logs.toArray()]).then(([all, subject, logs]) => {
+      setData({ all, subject, logs, cards: subjectId ? all.filter((c) => c.subjectId === subjectId) : all })
     })
   }, [subjectId])
   return data
@@ -70,7 +70,7 @@ export function Quiz() {
   const subjectId = params.get('subject')
   const data = useSubjectCards(subjectId)
   const [seed, setSeed] = useState(0)
-  const questions = useMemo<Question[]>(() => (data ? buildQuiz(data.cards, 10, data.cards.length >= 4 ? data.cards : data.all) : []), [data, seed])
+  const questions = useMemo<ReturnType<typeof buildQuiz>>(() => (data ? buildQuiz(data.cards, 10, data.cards.length >= 4 ? data.cards : data.all, Math.random, data.logs) : []), [data, seed])
   const [i, setI] = useState(0)
   const [answer, setAnswer] = useState(-1)
   const [score, setScore] = useState(0)

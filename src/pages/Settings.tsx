@@ -3,6 +3,7 @@ import { Download, Trash2, Upload } from 'lucide-react'
 import { useSettings, type Density, type Mode, type Motion, type Theme } from '../store/settings'
 import { exportAll, importAll, removeSampleData } from '../db/seed'
 import { notify } from '../store/ui'
+import { APP_VERSION, checkForUpdate, openExternal, RELEASES_URL, type UpdateInfo } from '../lib/updates'
 
 function Seg<T extends string | number>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
   return (
@@ -26,6 +27,7 @@ export default function Settings() {
   const file = useRef<HTMLInputElement>(null)
   const [confirmSample, setConfirmSample] = useState(false)
   const [pending, setPending] = useState<File | null>(null)
+  const [upd, setUpd] = useState<UpdateInfo | null | 'none' | 'checking'>(null)
   const doExport = async () => {
     const data = await exportAll()
     const a = document.createElement('a')
@@ -80,6 +82,18 @@ export default function Settings() {
             <Toggle label="Achievements and celebrations" help="Hidden automatically in Focus mode and exams." value={s.achievements} onChange={(achievements) => s.set({ achievements })} />
             <Toggle label="Read new cards aloud" help="In language subjects, Bloom says the word when each card appears. Press R any time to hear it." value={s.autoSpeak} onChange={(autoSpeak) => s.set({ autoSpeak })} />
             <Toggle label="Sound effects" help="Soft taps on flip and answer." value={s.sound} onChange={(sound) => s.set({ sound })} />
+          </div>
+          <div className="card">
+            <h2>About Bloom</h2>
+            <div className="settings-item">
+              <div><strong>Version {APP_VERSION}</strong><p className="small muted">{upd === 'none' ? 'You have the newest version.' : upd === 'checking' ? 'Checking…' : upd ? `Version ${upd.version} is available.` : 'Bloom checks for updates once a day.'}</p></div>
+              {upd && typeof upd === 'object' ? (
+                <button className="btn" onClick={() => openExternal(upd.url)}>Download {upd.version}</button>
+              ) : (
+                <button className="ghost" onClick={async () => { setUpd('checking'); setUpd((await checkForUpdate()) ?? 'none') }}>Check for updates</button>
+              )}
+            </div>
+            <button className="link" onClick={() => openExternal(RELEASES_URL)}>All releases on GitHub</button>
           </div>
           <div className="card">
             <h2>Your data</h2>

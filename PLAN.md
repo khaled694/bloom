@@ -24,8 +24,16 @@ Bloom is a local-first learning app for Windows (mobile later): flashcards with 
 - Read-aloud pronunciation per subject language (speaker buttons, R key, slow, letter-by-letter spelling, optional auto read)
 - Listen & spell game with letter-level feedback
 
+## Done in v0.3
+- Smarter exams: Mixed / Weak spots / Random card choice weighted by lapses, recent forgets and recall chance
+- Wrong options of the same kind (numbers with numbers, commands with commands), same subject and tag first
+- Typed-answer questions (exact for numbers and addresses, one-letter typo allowed for words), mixed style
+- Exam length capped to the cards available, with a clear note; flag missed cards from the report
+- Import flashcards and question banks from CSV / TSV / Excel paste / JSON
+- Update check: the Windows app tells you when a new release is out and downloads it in one click
+
 ## Later
-- Smarter exams: weight weak cards, distractors of the same kind, typed answers, imported question banks
+- Silent auto-install of updates (needs a signing key stored as a GitHub secret)
 - Real recorded pronunciations from the dictionary when online
 - Photo → cards (on-device text recognition), picture cards with hidden labels
 - Browser extension (Chrome/Edge) sending words to Bloom

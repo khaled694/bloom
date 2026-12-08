@@ -35,6 +35,20 @@ npm run build       # type-check and build the web bundle
 - `src/styles/` — design tokens (light/dark) and styles from the Bloom design
 - `src-tauri/` — Windows desktop shell, global shortcut **Ctrl+Shift+B** for quick add
 
+## Importing
+**Add cards → Import a file** accepts CSV, tab-separated text (paste straight from Excel or Google Sheets) and JSON.
+
+| Format | Columns |
+|---|---|
+| Flashcards | `front, back` (optional `example, tags`) |
+| Question bank | `question, correct, wrong1, wrong2, wrong3` (optional `explanation, topic`) |
+| JSON | `[{ "question": "…", "options": ["…"], "answer": 0 }]` |
+
+Question-bank cards keep their wrong answers for quizzes and mock exams, and still work as normal flashcards.
+
+## Updates
+The Windows app checks GitHub once a day and shows a banner when a newer release is out (**Settings → About Bloom** checks on demand).
+
 ## Keyboard
 | Where | Keys |
 |---|---|

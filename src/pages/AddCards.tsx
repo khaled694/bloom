@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ClipboardPaste, Globe, ImagePlus, ListPlus, Pencil, Sparkles } from 'lucide-react'
+import { ClipboardPaste, FileUp, Globe, ImagePlus, ListPlus, Pencil, Sparkles } from 'lucide-react'
 import { useSubjects } from '../hooks/data'
 import { useSettings } from '../store/settings'
 import { notify, useUI } from '../store/ui'
 import { addCards, existingFronts, normText } from '../db/ops'
 import { backFromInfo, lookupWithTranslation, parseList, type WordInfo } from '../lib/dictionary'
+import { parseImport, type ImportResult } from '../lib/importer'
 
 type Row = { word: string; userMeaning?: string; info?: WordInfo; back: string; example: string; include: boolean; duplicate: boolean; status: 'waiting' | 'done' | 'missing' }
-type Tab = 'list' | 'capture' | 'picture'
+type Tab = 'list' | 'import' | 'capture' | 'picture'
 
 const SAMPLE_LIST = 'eloquent\ntenacious\nobsolete\nto alleviate\nto scrutinize\nfrugal - spends very little money'
 
@@ -17,6 +18,7 @@ export default function AddCards() {
   const [tab, setTab] = useState<Tab>('list')
   const tabs: [Tab, string, string, typeof ListPlus][] = [
     ['list', 'Paste a list', 'Many words at once, meanings filled in', ListPlus],
+    ['import', 'Import a file', 'CSV, Excel, Quizlet or question banks', FileUp],
     ['capture', 'From the web', 'Save a word while you read', Globe],
     ['picture', 'With pictures', 'Screenshots, diagrams and photos', ImagePlus],
   ]
@@ -25,7 +27,7 @@ export default function AddCards() {
       <div className="pagehead">
         <div><div className="eyebrow muted" style={{ marginBottom: 8 }}>Add cards fast</div><h1>Type less. Learn more.</h1><p>Bloom fills in meanings and examples. You just check and approve.</p></div>
       </div>
-      <div className="grid3" role="tablist" aria-label="Ways to add cards">
+      <div className="grid4" role="tablist" aria-label="Ways to add cards">
         {tabs.map(([id, name, meta, Icon]) => (
           <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className="card row" style={{ textAlign: 'left', borderWidth: 2, borderColor: tab === id ? 'var(--green)' : 'var(--line)', background: tab === id ? 'var(--soft)' : 'var(--paper)', padding: 14 }}>
             <span className="sub-icon lav" style={{ background: 'var(--green)', color: 'var(--on)' }}><Icon size={20} aria-hidden /></span>
@@ -35,6 +37,7 @@ export default function AddCards() {
       </div>
       <div className="section">
         {tab === 'list' && <PasteList initialSubject={params.get('subject') ?? undefined} />}
+        {tab === 'import' && <ImportFile initialSubject={params.get('subject') ?? undefined} />}
         {tab === 'capture' && <Capture />}
         {tab === 'picture' && <Pictures />}
       </div>
@@ -186,6 +189,79 @@ function Pictures() {
       <div className="card flat yellow">
         <h2>Coming next</h2>
         <p style={{ marginTop: 8 }}>Take a photo of a textbook page and Bloom will read the words so you can tap the ones you want. Hiding labels on diagrams (one card per hidden label) is also on the way.</p>
+      </div>
+    </div>
+  )
+}
+
+const IMPORT_EXAMPLE = `question,correct,wrong1,wrong2,wrong3,explanation,topic
+Which OSI layer handles routing?,Network layer,Data link layer,Transport layer,Physical layer,Routers forward packets using IP addresses (layer 3).,OSI
+Default administrative distance of OSPF?,110,90,120,1,OSPF is 110; EIGRP internal is 90; RIP is 120.,OSPF`
+
+function ImportFile({ initialSubject }: { initialSubject?: string }) {
+  const subjects = useSubjects()
+  const [text, setText] = useState('')
+  const [deck, setDeck] = useState(initialSubject ?? '')
+  const [res, setRes] = useState<ImportResult | null>(null)
+  const [error, setError] = useState('')
+  const [skipDupes, setSkipDupes] = useState(true)
+  const [done, setDone] = useState('')
+  const file = useRef<HTMLInputElement>(null)
+  useEffect(() => { if (!deck && subjects?.length) setDeck(subjects[0].id) }, [subjects, deck])
+  const read = (t: string) => {
+    setText(t); setDone('')
+    if (!t.trim()) { setRes(null); setError(''); return }
+    try { setRes(parseImport(t)); setError('') } catch { setRes(null); setError('Bloom couldn’t read this. Check it is CSV, tab-separated text or JSON.') }
+  }
+  const doImport = async () => {
+    if (!res || !deck) return
+    const existing = skipDupes ? await existingFronts(deck) : new Set<string>()
+    const fresh = res.cards.filter((c) => !existing.has(normText(c.front)))
+    await addCards(fresh.map((c) => ({ subjectId: deck, front: c.front, back: c.back, example: c.example, choices: c.choices, tags: c.tags, source: c.choices?.length ? 'bank' as const : 'import' as const })))
+    const dup = res.cards.length - fresh.length
+    const msg = `${fresh.length} ${fresh.length === 1 ? 'card' : 'cards'} imported${dup ? `, ${dup} ${dup === 1 ? 'duplicate' : 'duplicates'} skipped` : ''}`
+    setDone(msg); notify(msg)
+  }
+  return (
+    <div className="grid2" style={{ gridTemplateColumns: 'minmax(280px, 1fr) minmax(0, 1.4fr)', alignItems: 'start' }}>
+      <div className="card">
+        <h2>Bring cards in</h2>
+        <p className="small muted" style={{ margin: '6px 0 12px' }}>Paste from Excel or Google Sheets, or choose a .csv, .tsv, .txt or .json file. Two columns make flashcards (front, back). Question banks with wrong answers become exam questions too.</p>
+        <button className="ghost" onClick={() => file.current?.click()}><FileUp size={17} />Choose a file</button>
+        <input ref={file} type="file" accept=".csv,.tsv,.txt,.json,text/csv,text/plain,application/json" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) read(await f.text()); e.target.value = '' }} />
+        <label className="field"><span>Or paste here</span><textarea value={text} onChange={(e) => read(e.target.value)} placeholder={IMPORT_EXAMPLE} style={{ minHeight: 170, fontFamily: 'var(--font-mono)', fontSize: 12 }} /></label>
+        {!text && <button className="link" onClick={() => read(IMPORT_EXAMPLE)}>Try the example question bank</button>}
+        <label className="field"><span>Add to deck</span><select value={deck} onChange={(e) => setDeck(e.target.value)}>{subjects?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+        <label className="row small" style={{ gap: 8 }}><input type="checkbox" checked={skipDupes} onChange={(e) => setSkipDupes(e.target.checked)} style={{ accentColor: 'var(--green)', width: 18, height: 18 }} />Skip cards already in this deck</label>
+        <details className="small muted" style={{ marginTop: 12 }}>
+          <summary style={{ cursor: 'pointer', fontWeight: 700 }}>Formats Bloom understands</summary>
+          <ul style={{ paddingLeft: 18, lineHeight: 1.7 }}>
+            <li><b>Flashcards:</b> front, back (optional: example, tags)</li>
+            <li><b>Question bank:</b> question, correct, wrong1, wrong2, wrong3 (optional: explanation, topic)</li>
+            <li><b>JSON:</b> {'[{ "question": "…", "options": ["…"], "answer": 0 }]'}</li>
+            <li>Headers are optional. Commas, semicolons or tabs all work.</li>
+          </ul>
+        </details>
+      </div>
+      <div className="card">
+        <div className="section-title"><h2>Preview</h2>{res && <span className="chip">{res.cards.length} {res.kind === 'question bank' ? 'questions' : 'cards'}{res.skipped ? ` · ${res.skipped} rows skipped` : ''}</span>}</div>
+        {error && <p className="danger">{error}</p>}
+        {!res && !error && <div className="empty">Your cards appear here before anything is added.</div>}
+        {res?.cards.slice(0, 12).map((c, i) => (
+          <div key={i} style={{ padding: '10px 0', borderBottom: '1px solid var(--line)' }}>
+            <strong>{c.front}</strong>
+            <div className="small" style={{ whiteSpace: 'pre-wrap' }}>✓ {c.back}</div>
+            {c.choices && <div className="small muted">✗ {c.choices.join(' · ')}</div>}
+            {c.tags.length > 0 && <div className="small muted">Topic: {c.tags.join(', ')}</div>}
+          </div>
+        ))}
+        {res && res.cards.length > 12 && <p className="small muted" style={{ marginTop: 8 }}>…and {res.cards.length - 12} more.</p>}
+        {res && res.cards.length > 0 && (
+          <div className="row wrap" style={{ marginTop: 14 }}>
+            <button className="btn" onClick={doImport}>Import {res.cards.length} {res.cards.length === 1 ? 'card' : 'cards'}</button>
+            {done && <span role="status" className="chip">✓ {done}</span>}
+          </div>
+        )}
       </div>
     </div>
   )

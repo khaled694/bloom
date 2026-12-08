@@ -4,7 +4,8 @@ pub fn run() {
   #[cfg(desktop)]
   let builder = builder
     .plugin(tauri_plugin_global_shortcut::Builder::new().build())
-    .plugin(tauri_plugin_clipboard_manager::init());
+    .plugin(tauri_plugin_clipboard_manager::init())
+    .plugin(tauri_plugin_opener::init());
   builder
     .setup(|app| {
       if cfg!(debug_assertions) {

@@ -26,7 +26,7 @@ export interface MemoryState {
   last_review: number | null
 }
 
-export type CardSource = 'manual' | 'list' | 'quick' | 'sample' | 'import' | 'ai'
+export type CardSource = 'manual' | 'list' | 'quick' | 'sample' | 'import' | 'bank' | 'ai'
 
 export interface Card {
   id: string
@@ -37,6 +37,8 @@ export interface Card {
   code?: string
   imageFront?: string // data URL
   imageBack?: string // data URL
+  /** Wrong answers supplied by an imported question bank; used instead of generated ones in quizzes and exams. */
+  choices?: string[]
   tags: string[]
   suspended: boolean
   flagged: boolean
