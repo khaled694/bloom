@@ -25,6 +25,7 @@ export default function Settings() {
   const s = useSettings()
   const file = useRef<HTMLInputElement>(null)
   const [confirmSample, setConfirmSample] = useState(false)
+  const [pending, setPending] = useState<File | null>(null)
   const doExport = async () => {
     const data = await exportAll()
     const a = document.createElement('a')
@@ -34,9 +35,8 @@ export default function Settings() {
     URL.revokeObjectURL(a.href)
     notify('Backup saved')
   }
-  const doImport = async (f?: File) => {
-    if (!f) return
-    if (!confirm('Replace everything in Bloom with this backup?')) return
+  const doImport = async (f: File) => {
+    setPending(null)
     try { await importAll(JSON.parse(await f.text())); notify('Backup restored') } catch (e) { notify((e as Error).message || 'That backup could not be read') }
   }
   return (
@@ -86,8 +86,14 @@ export default function Settings() {
             <div className="row wrap">
               <button className="ghost" onClick={doExport}><Download size={16} />Back up (export)</button>
               <button className="ghost" onClick={() => file.current?.click()}><Upload size={16} />Restore backup</button>
-              <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => { doImport(e.target.files?.[0]); e.target.value = '' }} />
+              <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => { setPending(e.target.files?.[0] ?? null); e.target.value = '' }} />
             </div>
+            {pending && (
+              <div className="card flat peach" style={{ marginTop: 12, border: 0 }}>
+                <p><strong>Replace everything in Bloom with “{pending.name}”?</strong> Your current cards and history will be overwritten.</p>
+                <div className="row" style={{ marginTop: 8 }}><button className="ghost danger" onClick={() => doImport(pending)}>Yes, restore</button><button className="ghost" onClick={() => setPending(null)}>Cancel</button></div>
+              </div>
+            )}
             <div className="settings-item" style={{ marginTop: 10 }}>
               <div><strong>Sample decks</strong><p className="small muted">The starter subjects that came with Bloom.</p></div>
               {confirmSample ? (

@@ -94,6 +94,7 @@ export function ExamRun() {
   const [flags, setFlags] = useState<number[]>([])
   const [now, setNow] = useState(Date.now())
   const [result, setResult] = useState<ExamResult | null>(null)
+  const [leaving, setLeaving] = useState(false)
   const started = useRef(Date.now())
 
   useEffect(() => {
@@ -160,7 +161,7 @@ export function ExamRun() {
       <header className="row wrap" style={{ padding: '14px 28px', borderBottom: '1px solid var(--line)', background: 'var(--paper)' }}>
         <div className="grow"><strong>Mock exam</strong><div className="small muted">{qs.length} questions · results after you submit</div></div>
         {limit > 0 && <div role="timer" aria-label={`Time remaining ${mm} minutes`} className="ghost mono"><Clock size={16} />{String(mm).padStart(2, '0')}:{String(ss).padStart(2, '0')}</div>}
-        <button className="ghost" onClick={() => { if (confirm('Leave the exam? Your answers will be lost.')) nav('/exams') }}>Leave</button>
+        {leaving ? (<><span className="small">Leave? Answers will be lost.</span><button className="ghost danger" onClick={() => nav('/exams')}>Yes, leave</button><button className="ghost" onClick={() => setLeaving(false)}>Stay</button></>) : <button className="ghost" onClick={() => setLeaving(true)}>Leave</button>}
         <button className="btn" onClick={submit}>Submit exam</button>
       </header>
       <div className="row wrap" style={{ alignItems: 'flex-start', gap: 28, padding: 32, maxWidth: 1200, margin: '0 auto' }}>
