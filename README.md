@@ -4,12 +4,10 @@ A calm, colorful learning app: flashcards with real FSRS spaced repetition, quiz
 
 ## Get the Windows app
 
-### Option A — let GitHub build it (no setup on your PC)
-1. Create an empty repository on GitHub (for example `khaled694/bloom`) and push this folder to it.
-2. On GitHub open **Actions → Build Windows app → Run workflow**.
-3. After ~10 minutes, download **bloom-windows-installer** from the run's page. Run the `.exe` setup.
+### Option A — download it
+Open **Releases** on the GitHub page (https://github.com/khaled694/bloom/releases), download the newest **Bloom_x.y.z_x64-setup.exe** and run it.
 
-Pushing a tag like `v0.1.0` also creates a draft release with the installer attached.
+Every merge into `main` builds a new installer and publishes it as a release named after the version in `src-tauri/tauri.conf.json`. Bump that version for each release.
 
 ### Option B — build it on your PC
 1. Install **Node.js 22**, **Rust** (https://rustup.rs) and the **Visual Studio C++ Build Tools** (“Desktop development with C++”). WebView2 is already on Windows 10/11.
