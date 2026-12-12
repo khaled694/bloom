@@ -14,6 +14,7 @@ export function PictureSearchDialog({ query, lang = 'en', onPick, onClose }: {
   const [text, setText] = useState(pictureQuery(query))
   const [kind, setKind] = useState<PictureKind>('photo')
   const [results, setResults] = useState<Picture[] | null>(null)
+  const [problems, setProblems] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [saving, setSaving] = useState<string | null>(null)
   const ctrl = useRef<AbortController | null>(null)
@@ -25,7 +26,7 @@ export function PictureSearchDialog({ query, lang = 'en', onPick, onClose }: {
     ctrl.current = c
     setBusy(true)
     const found = await searchPictures({ query: q, kind: k, lang, signal: c.signal })
-    if (!c.signal.aborted) { setResults(found); setBusy(false) }
+    if (!c.signal.aborted) { setResults(found.pictures); setProblems(found.problems); setBusy(false) }
   }
   // Search straight away for the card's word.
   useEffect(() => { run(); return () => ctrl.current?.abort() }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -63,7 +64,12 @@ export function PictureSearchDialog({ query, lang = 'en', onPick, onClose }: {
       </div>
 
       {results && !results.length && !busy && (
-        <div className="empty"><ImageOff aria-hidden /><p>No pictures found. Try a simpler word, switch to {kind === 'photo' ? 'Diagrams' : 'Photos'}, or check your connection.</p></div>
+        <div className="empty"><ImageOff aria-hidden /><p>{problems.length ? 'The picture libraries didn’t answer.' : `No pictures found. Try a simpler word or switch to ${kind === 'photo' ? 'Diagrams' : 'Photos'}.`}</p></div>
+      )}
+      {problems.length > 0 && !busy && (
+        <ul className="small" role="status" style={{ color: 'var(--danger)', margin: '8px 0', paddingLeft: 18 }}>
+          {problems.map((p) => <li key={p}>{p}</li>)}
+        </ul>
       )}
 
       <div className="picgrid">

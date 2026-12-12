@@ -132,11 +132,17 @@ export function pictureQuery(front: string): string {
 
 /* ---------- searching ---------- */
 
-async function getJson<T>(url: string, signal?: AbortSignal): Promise<T | null> {
+/** Fetches JSON and, when it fails, says why in plain words (shown to you instead of a vague error). */
+async function getJson<T>(name: string, url: string, problems: string[], signal?: AbortSignal): Promise<T | null> {
   try {
     const res = await httpFetch(url, { signal, headers: { Accept: 'application/json' } })
-    return res.ok ? ((await res.json()) as T) : null
-  } catch {
+    if (!res.ok) {
+      problems.push(`${name} refused the search (error ${res.status}${res.status === 403 ? ', blocked' : res.status === 429 ? ', too many requests: wait a minute' : ''})`)
+      return null
+    }
+    return (await res.json()) as T
+  } catch (e) {
+    if ((e as Error)?.name !== 'AbortError') problems.push(`${name} couldn’t be reached (${String((e as Error)?.message ?? e).slice(0, 120)})`)
     return null
   }
 }
@@ -149,9 +155,16 @@ export interface PictureSearch {
   signal?: AbortSignal
 }
 
-export async function searchPictures({ query, kind = 'photo', lang = 'en', signal }: PictureSearch): Promise<Picture[]> {
+export interface PictureResults {
+  pictures: Picture[]
+  /** Why a library gave nothing, e.g. "Wikipedia refused the search (error 403)". */
+  problems: string[]
+}
+
+export async function searchPictures({ query, kind = 'photo', lang = 'en', signal }: PictureSearch): Promise<PictureResults> {
   const q = pictureQuery(query)
-  if (!q) return []
+  const problems: string[] = []
+  if (!q) return { pictures: [], problems }
   const wiki = `https://${lang}.wikipedia.org/w/api.php?` + new URLSearchParams({
     action: 'query', format: 'json', origin: '*', generator: 'search', gsrsearch: kind === 'diagram' ? `${q} diagram` : q,
     gsrlimit: '4', prop: 'pageimages|info', piprop: 'thumbnail|name', pithumbsize: '400', inprop: 'url',
@@ -164,18 +177,18 @@ export async function searchPictures({ query, kind = 'photo', lang = 'en', signa
   const openverse = 'https://api.openverse.org/v1/images/?' + new URLSearchParams({ q, page_size: '8', mature: 'false' })
 
   const [w, c, o] = await Promise.all([
-    getJson<WikiPages>(wiki, signal),
-    getJson<WikiPages>(commons, signal),
-    kind === 'photo' ? getJson<{ results: OpenverseResult[] }>(openverse, signal) : Promise.resolve(null),
+    getJson<WikiPages>('Wikipedia', wiki, problems, signal),
+    getJson<WikiPages>('Wikimedia Commons', commons, problems, signal),
+    kind === 'photo' ? getJson<{ results: OpenverseResult[] }>('Openverse', openverse, problems, signal) : Promise.resolve(null),
   ])
-  return rankPictures([w ? parseWikipedia(w) : [], c ? parseCommons(c) : [], o ? parseOpenverse(o) : []])
+  return { pictures: rankPictures([w ? parseWikipedia(w) : [], c ? parseCommons(c) : [], o ? parseOpenverse(o) : []]), problems }
 }
 
 /** Downloads the picture and stores it inside the card, so it works offline. */
 export async function downloadPicture(p: Picture): Promise<{ image: string; credit: string }> {
   let res = await httpFetch(p.large).catch(() => null)
   if (!res?.ok) res = await httpFetch(p.thumb)
-  if (!res.ok) throw new Error('Couldn’t download that picture.')
+  if (!res.ok) throw new Error(`Couldn’t download that picture (error ${res.status} from ${p.provider}).`)
   const blob = await res.blob()
   const typed = blob.type.startsWith('image/') ? blob : new Blob([blob], { type: 'image/jpeg' })
   return { image: await imageToDataUrl(typed, 900), credit: creditOf(p) }

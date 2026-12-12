@@ -38,25 +38,47 @@ export function parseList(text: string): { word: string; meaning?: string }[] {
   return out
 }
 
+/**
+ * Other forms to try when a word isn't in the dictionary as written:
+ * "conjectures" → "conjecture", "studies" → "study", "grasped" → "grasp".
+ */
+export function wordForms(word: string): string[] {
+  const w = word.replace(/^to\s+/i, '').trim().toLowerCase()
+  const forms = [w]
+  if (!/^[a-z][a-z'-]*$/.test(w) || w.length < 4) return forms
+  if (w.endsWith('ies')) forms.push(w.slice(0, -3) + 'y')
+  if (/(ses|xes|zes|ches|shes)$/.test(w)) forms.push(w.slice(0, -2))
+  if (w.endsWith('s') && !w.endsWith('ss')) forms.push(w.slice(0, -1))
+  if (w.endsWith('ied')) forms.push(w.slice(0, -3) + 'y')
+  if (w.endsWith('ed')) forms.push(w.slice(0, -2), w.slice(0, -1))
+  if (w.endsWith('ing')) forms.push(w.slice(0, -3), w.slice(0, -3) + 'e')
+  return [...new Set(forms)]
+}
+
 /** Looks a word up in the free Dictionary API (English). Needs internet; returns found:false otherwise. */
 export async function lookupEnglish(word: string, signal?: AbortSignal): Promise<WordInfo> {
-  const base = word.replace(/^to\s+/i, '').trim()
   try {
-    const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(base)}`, { signal })
-    if (!res.ok) return { word, meaning: '', found: false }
-    const data = (await res.json()) as DictEntry[]
-    const entry = data[0]
-    const meaningBlock = entry?.meanings?.find((m) => m.definitions?.length)
-    const def = meaningBlock?.definitions?.find((d) => d.example) ?? meaningBlock?.definitions?.[0]
-    const exampleDef = entry?.meanings?.flatMap((m) => m.definitions ?? []).find((d) => d.example)
-    return {
-      word,
-      meaning: def?.definition ?? '',
-      partOfSpeech: meaningBlock?.partOfSpeech,
-      phonetic: entry?.phonetic ?? entry?.phonetics?.find((p) => p.text)?.text,
-      example: def?.example ?? exampleDef?.example,
-      found: !!def,
+    for (const form of wordForms(word)) {
+      const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(form)}`, { signal })
+      if (!res.ok) continue
+      const data = (await res.json()) as DictEntry[]
+      // A word can have several entries (noun, verb…): look through all of them for an example.
+      const meanings = data.flatMap((e) => e.meanings ?? [])
+      const meaningBlock = meanings.find((m) => m.definitions?.length)
+      const def = meaningBlock?.definitions?.find((d) => d.example) ?? meaningBlock?.definitions?.[0]
+      const exampleDef = meanings.flatMap((m) => m.definitions ?? []).find((d) => d.example)
+      if (!def) continue
+      const entry = data[0]
+      return {
+        word,
+        meaning: def.definition,
+        partOfSpeech: meaningBlock?.partOfSpeech,
+        phonetic: entry?.phonetic ?? data.flatMap((e) => e.phonetics ?? []).find((p) => p.text)?.text,
+        example: def.example ?? exampleDef?.example,
+        found: true,
+      }
     }
+    return { word, meaning: '', found: false }
   } catch {
     return { word, meaning: '', found: false }
   }

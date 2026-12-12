@@ -49,9 +49,9 @@ npm run build       # type-check and build the web bundle
 Question-bank cards keep their wrong answers for quizzes and mock exams, and still work as normal flashcards.
 
 ## Connect Notion (Windows app)
-1. Open [notion.so/my-integrations](https://www.notion.so/my-integrations) → **New integration** → name it *Bloom*, type *Internal*, capabilities **Read content** and **Update content**.
-2. Copy the **Internal Integration Secret**, open Bloom → **Connections**, paste it and press **Connect**. It's stored in Windows Credential Manager.
-3. In Notion, share only what Bloom may read: open a page or database → **•••** → **Connections** → **Bloom**.
+1. Open [notion.so/my-integrations](https://www.notion.so/my-integrations) → **New connection** → name it *Bloom*, choose **API token** (not OAuth), keep **Read content** and **Update content** on.
+2. Copy the token (`ntn_…`), open Bloom → **Connections**, paste it and press **Connect**. It's stored in Windows Credential Manager.
+3. Share only what Bloom may read: the connection's **Access** tab, or a page's **•••** → **Connections** → **Bloom**.
 4. In Bloom, **Choose what to sync**, pick the subject it feeds, and check the preview.
 
 New cards wait in the **Inbox**. Bloom finds them with its own rules, no AI:

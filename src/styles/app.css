@@ -268,7 +268,7 @@ pre.code { text-align: left; background: #1e2b25; color: #ddefe5; padding: 14px 
 .inbox-front { font: 750 17px/1.3 var(--font-head); flex: 1; min-width: 0; }
 .inbox-fields .input { padding: 8px 11px; }
 .inbox-actions .input { padding: 8px 11px; width: auto; }
-.inbox-fields textarea { min-height: 0; resize: vertical; }
+.inbox-fields textarea { min-height: 0; resize: vertical; field-sizing: content; max-height: 12em; }
 .inbox-actions { display: grid; gap: 10px; justify-items: end; }
 .inbox-actions select { max-width: 180px; }
 @media (max-width: 800px) {

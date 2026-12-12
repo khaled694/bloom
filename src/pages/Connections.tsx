@@ -158,10 +158,10 @@ function NotionSetup() {
   return (
     <div className="stack">
       <ol className="steps">
-        <li>Open <button className="link" onClick={() => openExternal(INTEGRATIONS_URL)}>Notion integrations <ExternalLink size={13} aria-hidden /></button> → <b>New integration</b>. Name it <b>Bloom</b>, type <b>Internal</b>.</li>
-        <li>Under <b>Capabilities</b>, tick <b>Read content</b> and <b>Update content</b> (Bloom only updates the Status column, and only if you turn that on).</li>
-        <li>Copy the <b>Internal Integration Secret</b> and paste it below.</li>
-        <li>In Notion, open each page or database Bloom may read, like only your English page → <b>•••</b> → <b>Connections</b> → <b>Bloom</b>. Bloom can’t see anything else.</li>
+        <li>Open <button className="link" onClick={() => openExternal(INTEGRATIONS_URL)}>Notion’s connections page <ExternalLink size={13} aria-hidden /></button> → <b>New connection</b>. Name it <b>Bloom</b> and choose <b>API token</b> (not OAuth).</li>
+        <li>Under <b>Capabilities</b>, keep <b>Read content</b> and <b>Update content</b> on (Bloom only updates the Status column, and only if you turn that on).</li>
+        <li>Copy the token (it starts with <code>ntn_</code>) and paste it below.</li>
+        <li>Choose what Bloom may read: on the connection’s <b>Access</b> tab add pages, or open a page in Notion → <b>•••</b> → <b>Connections</b> → <b>Bloom</b>. Bloom can’t see anything else.</li>
       </ol>
       <form className="row wrap" onSubmit={async (e) => { e.preventDefault(); setBusy(true); const ok = await connect(token); setBusy(false); if (ok) { setToken(''); notify('Connected to Notion') } }}>
         <label className="grow" style={{ minWidth: 220 }}>
@@ -224,6 +224,14 @@ function AddSource({ existing, subjects, onClose }: { existing: Source[]; subjec
 }
 
 /* ---------- settings for one source (new or existing) ---------- */
+
+/** Catches settings that would write misleading progress into Notion. */
+function statusWarning(v: { fresh: string; learning: string; known: string }): string | null {
+  if (v.learning === v.known) return `Both are “${v.known}”, so Notion can’t show the difference between learning and knowing a word.`
+  if (v.learning === v.fresh) return `Words you are studying would be marked “${v.fresh}”. Usually “While learning” should be something like “Learning”.`
+  if (/new|not started|to learn/i.test(v.known)) return `Words you know well would be marked “${v.known}”. Usually “When known” should be something like “Known”.`
+  return null
+}
 
 /** Which Notion column types make sense for each part of a card. */
 const fits = (key: 'front' | 'back' | 'example' | 'tags', type: string) =>
@@ -371,6 +379,9 @@ function SourceForm({ source, found, subjects, onClose }: { source?: Source; fou
           {kind === 'database' && mapping?.status !== undefined && (
             <>
               <Toggle label={`Write progress to “${mapping.status}”`} help="After you study a word, Bloom sets it to Learning, then Known once you remember it for weeks. Words you haven’t studied in Bloom are left alone." value={writeBack} onChange={setWriteBack} />
+              {writeBack && mapping.statusValues && statusWarning(mapping.statusValues) && (
+                <p className="small" role="alert" style={{ color: 'var(--danger)', marginBottom: 8 }}>{statusWarning(mapping.statusValues)}</p>
+              )}
               {writeBack && mapping.statusValues && (
                 <div className="mapgrid">
                   {(['learning', 'known'] as const).map((k) => (

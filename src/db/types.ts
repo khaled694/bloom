@@ -141,6 +141,8 @@ export interface InboxItem {
   rule: string
   context?: string // the page it came from
   createdAt: number
+  /** The dictionary was already asked about this word. */
+  lookedUp?: boolean
   /** Set when this is a change to a card you already have, rather than a new card. */
   updatesCardId?: string
 }

@@ -42,6 +42,11 @@ Bloom is a local-first learning app for Windows (mobile later): flashcards with 
 - Picture search (Wikipedia, Wikimedia Commons, Openverse; photos or diagrams) with credits, in the card editor and the inbox
 - Notion key kept in Windows Credential Manager; demo workspace in the browser version
 
+## Done in v0.4.1
+- Fill in missing examples (not just meanings) from the dictionary, plus a "Fill in examples" button in the inbox; plural/past forms looked up
+- Pictures: Bloom identifies itself to picture libraries, tries the next picture if one won't download, and shows the real reason when a library refuses
+- Warning when Status settings would label progress wrongly; setup steps match Notion's new "connection / API token" wording
+
 ## Next (v0.5)
 - Optional, pluggable AI helper for free-form notes (a free local model via Ollama, or Claude / OpenAI with your own key). Bloom keeps working fully without it
 - Mermaid diagrams on cards; more Notion block types (synced blocks, inline databases as sources)

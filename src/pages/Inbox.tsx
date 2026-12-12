@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Check, ImagePlus, Images, Loader2, Plug, RefreshCw, Trash2, X } from 'lucide-react'
+import { BookOpen, Check, ImagePlus, Images, Loader2, Plug, RefreshCw, Trash2, X } from 'lucide-react'
 import { db } from '../db/db'
 import type { InboxItem, Subject } from '../db/types'
 import { useSubjects } from '../hooks/data'
@@ -12,7 +12,8 @@ import { notify } from '../store/ui'
 import { subjectLang } from '../lib/speech'
 import { downloadPicture, searchPictures, wikiLang } from '../lib/pictures'
 import { RULE_LABEL, type Rule } from '../lib/notion/extract'
-import { approveInbox, discardInbox } from '../lib/notion/sync'
+import { approveInbox, discardInbox, fillInbox } from '../lib/notion/sync'
+import { lookupEnglish } from '../lib/dictionary'
 import { useNotion } from '../lib/notion/service'
 
 export default function Inbox() {
@@ -49,20 +50,35 @@ export default function Inbox() {
   const picturesForAll = async () => {
     const todo = shown.filter((i) => !i.imageFront).slice(0, 30)
     let done = 0
+    const problems = new Set<string>()
     for (const [n, i] of todo.entries()) {
       setBusyAll(`Finding pictures ${n + 1} of ${todo.length}…`)
       const lang = wikiLang(subjectLang(subjects?.find((s) => s.id === i.subjectId)))
-      const best = (await searchPictures({ query: i.front, lang }))[0]
-      if (!best) continue
-      try {
-        const { image, credit } = await downloadPicture(best)
-        await db.inbox.update(i.id, { imageFront: image, imageCredit: credit })
-        done++
-      } catch { /* skip this one */ }
+      const found = await searchPictures({ query: i.front, lang })
+      found.problems.forEach((p) => problems.add(p))
+      // If the best match won't download, try the next ones (they often come from another library).
+      for (const pic of found.pictures.slice(0, 4)) {
+        try {
+          const { image, credit } = await downloadPicture(pic)
+          await db.inbox.update(i.id, { imageFront: image, imageCredit: credit })
+          done++
+          break
+        } catch (e) { problems.add((e as Error).message) }
+      }
     }
     setBusyAll(null)
-    notify(done ? `Added ${done} ${done === 1 ? 'picture' : 'pictures'}. Change any that don’t fit.` : 'No pictures found. Check your connection.')
+    if (done) notify(`Added ${done} ${done === 1 ? 'picture' : 'pictures'}. Change any that don’t fit.`)
+    else notify(problems.size ? `No pictures: ${[...problems][0]}` : 'No pictures found for these words.')
   }
+
+  /** Looks up missing meanings and example sentences in the free dictionary (English words). */
+  const fillMissing = async () => {
+    const english = shown.filter((i) => subjectLang(subjects?.find((s) => s.id === i.subjectId)).startsWith('en'))
+    const changed = await fillInbox(english, (w) => lookupEnglish(w), (n, total) => setBusyAll(`Looking up ${n} of ${total}…`))
+    setBusyAll(null)
+    notify(changed ? `Filled in ${changed} ${changed === 1 ? 'word' : 'words'}` : 'The dictionary had nothing to add for these words')
+  }
+  const canFill = shown.some((i) => (!i.back.trim() || !i.example?.trim()) && subjectLang(subjects?.find((s) => s.id === i.subjectId)).startsWith('en'))
 
   if (items === undefined) return null
 
@@ -101,6 +117,7 @@ export default function Inbox() {
             </div>
             <div className="row wrap">
               {busyAll && <span className="small muted" aria-live="polite"><Loader2 size={15} className="spin" aria-hidden /> {busyAll}</span>}
+              {canFill && <button className="ghost" onClick={fillMissing} disabled={!!busyAll}><BookOpen size={17} aria-hidden />Fill in examples</button>}
               <button className="ghost" onClick={picturesForAll} disabled={!!busyAll}><Images size={17} aria-hidden />Add pictures to all</button>
               <button className="btn" onClick={() => setConfirmAll(true)} disabled={!!busyAll || !shown.length}><Check size={17} aria-hidden />Add all {shown.length}</button>
             </div>
@@ -138,6 +155,10 @@ function InboxRow({ item, subjects }: { item: InboxItem; subjects: Subject[] }) 
   const [example, setExample] = useState(item.example ?? '')
   const [subjectId, setSubjectId] = useState(item.subjectId)
   const [picking, setPicking] = useState(false)
+  // Pick up changes made elsewhere (a sync, or "Fill in examples").
+  useEffect(() => setFront(item.front), [item.front])
+  useEffect(() => setBack(item.back), [item.back])
+  useEffect(() => setExample(item.example ?? ''), [item.example])
   const subject = subjects.find((s) => s.id === subjectId)
   const lang = subjectLang(subject)
   const dirty = front !== item.front || back !== item.back || example !== (item.example ?? '') || subjectId !== item.subjectId
@@ -163,7 +184,7 @@ function InboxRow({ item, subjects }: { item: InboxItem; subjects: Subject[] }) 
           <input className="input inbox-front" value={front} onChange={(e) => setFront(e.target.value)} onBlur={keep} aria-label="Front" />
           {lang && <SpeakButton text={front} lang={lang} small />}
         </div>
-        <textarea className="input" value={back} onChange={(e) => setBack(e.target.value)} onBlur={keep} aria-label="Back" rows={Math.min(5, Math.max(1, back.split('\n').length))} placeholder="Answer or meaning" />
+        <textarea className="input" value={back} onChange={(e) => setBack(e.target.value)} onBlur={keep} aria-label="Back" rows={1} placeholder="Answer or meaning" />
         {(example || item.rule === 'row') && <input className="input" value={example} onChange={(e) => setExample(e.target.value)} onBlur={keep} aria-label="Example" placeholder="Example sentence (optional)" />}
         <div className="row wrap small muted" style={{ gap: 8 }}>
           <span className="chip">{RULE_LABEL[item.rule as Rule] ?? item.rule}</span>
