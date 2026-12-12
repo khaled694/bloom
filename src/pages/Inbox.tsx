@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { BookOpen, Check, ImagePlus, Play, Images, Loader2, Plug, RefreshCw, Trash2, X } from 'lucide-react'
+import { BookOpen, Check, ImagePlus, Play, Undo2, Images, Loader2, Plug, RefreshCw, Trash2, X } from 'lucide-react'
 import { db } from '../db/db'
 import type { InboxItem, Subject } from '../db/types'
 import { useSubjects } from '../hooks/data'
@@ -12,7 +12,7 @@ import { notify } from '../store/ui'
 import { subjectLang } from '../lib/speech'
 import { downloadPicture, searchPictures } from '../lib/pictures'
 import { RULE_LABEL, type Rule } from '../lib/notion/extract'
-import { approveInbox, discardInbox, fillInbox } from '../lib/notion/sync'
+import { approveInbox, discardInbox, fillInbox, restoreDiscarded } from '../lib/notion/sync'
 import { lookupEnglish } from '../lib/dictionary'
 import { useNotion } from '../lib/notion/service'
 
@@ -37,6 +37,12 @@ export default function Inbox() {
     }
     return [...map.entries()]
   }, [shown, sources])
+  const discarded = (sources ?? []).reduce((n, s) => n + (s.dismissed?.length ?? 0), 0)
+  const bringBack = async () => {
+    const n = await restoreDiscarded()
+    notify(`Bringing back ${n} discarded ${n === 1 ? 'item' : 'items'}…`)
+    await sync({ full: true })
+  }
   const subjectsWithItems = useMemo(() => (subjects ?? []).filter((s) => items?.some((i) => i.subjectId === s.id)), [subjects, items])
 
   const approveAll = async () => {
@@ -96,6 +102,11 @@ export default function Inbox() {
           {status === 'connected' && (
             <button className="ghost" onClick={() => sync()} disabled={!!syncing}>
               {syncing ? <Loader2 size={17} className="spin" aria-hidden /> : <RefreshCw size={17} aria-hidden />}{syncing ? 'Syncing…' : 'Sync now'}
+            </button>
+          )}
+          {discarded > 0 && status === 'connected' && (
+            <button className="ghost" onClick={bringBack} disabled={!!syncing} title="Items you discarded aren’t suggested again. This brings them back to the inbox.">
+              <Undo2 size={17} aria-hidden />Discarded ({discarded}) · Bring back
             </button>
           )}
           <Link className="ghost" to="/connections"><Plug size={17} aria-hidden />Connections</Link>
@@ -205,7 +216,7 @@ function InboxRow({ item, subjects, onAdded }: { item: InboxItem; subjects: Subj
           {subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
         <div className="row" style={{ gap: 8 }}>
-          <button className="iconbtn" aria-label={`Discard ${front}`} title="Discard (it won’t come back)" onClick={async () => { await discardInbox(item); notify('Discarded') }}><Trash2 size={17} /></button>
+          <button className="iconbtn" aria-label={`Discard ${front}`} title="Discard: it won’t be suggested again unless you edit it in Notion or bring it back" onClick={async () => { await discardInbox(item); notify('Discarded. “Bring back” at the top of the inbox undoes it.') }}><Trash2 size={17} /></button>
           <button className="btn" disabled={!ready} title={ready ? undefined : 'Add an answer first'} onClick={async () => { onAdded(await approveInbox(item, { front, back, example: example || undefined, subjectId })); notify(`Added to ${subject?.name ?? 'your subject'}`) }}><Check size={17} aria-hidden />Add</button>
         </div>
       </div>

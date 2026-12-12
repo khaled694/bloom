@@ -16,7 +16,7 @@ import { extractFromBlocks, guessMapping, mapRow, RULE_LABEL, type Candidate, ty
 import { databaseTitle, pageTitle } from '../lib/notion/text'
 import type { NotionDatabase, NotionPage } from '../lib/notion/types'
 import { notionApi, useNotion } from '../lib/notion/service'
-import { removeSource } from '../lib/notion/sync'
+import { removeSource, restoreDiscarded } from '../lib/notion/sync'
 
 const INTEGRATIONS_URL = 'https://www.notion.so/my-integrations'
 
@@ -99,6 +99,11 @@ export default function Connections() {
                     {s.writeBack ? ' · writes Status back' : ''}
                   </span>
                   <span className="small muted" style={{ display: 'block' }}>Last sync {timeAgo(s.lastRunAt)}{s.lastResult ? `: ${s.lastResult}` : ''}</span>
+                  {!!s.dismissed?.length && (
+                    <button className="link small" disabled={!!n.syncing || n.status !== 'connected'} onClick={async () => { await restoreDiscarded(s.id); await n.sync({ sourceId: s.id, full: true }) }}>
+                      {s.dismissed.length} discarded · Bring back
+                    </button>
+                  )}
                 </div>
                 <button className="iconbtn" aria-label={`Sync ${s.title} now`} disabled={!!n.syncing || n.status !== 'connected'} onClick={() => n.sync({ sourceId: s.id })}><RefreshCw size={17} /></button>
                 <button className="iconbtn" aria-label={`Settings for ${s.title}`} disabled={n.status !== 'connected'} onClick={() => setEditing(s)}><Settings2 size={17} /></button>
