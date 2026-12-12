@@ -116,6 +116,8 @@ export interface Source {
   /** auto adds cards straight away; inbox waits for approval. Pages always use the inbox. */
   mode: 'auto' | 'inbox'
   includeSubpages: boolean
+  /** Which note patterns to use on pages (toggle, pair, table…). Missing = all of them. */
+  rules?: string[]
   /** Things you discarded from the inbox, so they don't come back on the next sync. */
   dismissed?: string[]
   mapping?: DatabaseMapping

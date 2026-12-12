@@ -115,3 +115,61 @@ describe('databases', () => {
     expect(mapRow(row, guessMapping(vocabDb))).toMatchObject({ key: 'row-1', front: 'grasp', back: 'to understand something completely', example: undefined, status: 'New', rule: 'row' })
   })
 })
+
+describe('pages that are plans, not notes (shaped like the real English and SKN MIPSA pages)', async () => {
+  const f = await import('./fixtures')
+  const { looksLikeLabel } = await import('./extract')
+  const b = (x: string) => f.t(x, { bold: true })
+
+  it('knows labels from terms', () => {
+    for (const label of ['Team', 'Goal', 'My projects:', 'Official title', '16 Nov', '15 min', 'Days 1–30 · Accuracy', 'Monday', 'Chat with Kamil', 'Goal in one line (from Kamil)', '✅ Already have'])
+      expect(looksLikeLabel(label), label).toBe(true)
+    for (const term of ['time complexity', 'subnet mask', 'May', 'march', 'OFDM', 'grasp', 'Native VLAN'])
+      expect(looksLikeLabel(term), term).toBe(false)
+  })
+
+  it('finds nothing to study in the English study plan', () => {
+    const page = [
+      f.callout([b('Goal: C1 → advanced, natural English.'), f.t(' Add one row per day in Daily English practice.')]),
+      f.h2('Daily routine · 60 minutes'),
+      f.table([['Time', 'Activity', 'How to practise', 'Open this resource'], ['15 min', 'Listening & shadowing', 'Watch a short clip', 'TED Talks'], ['20 min', 'Writing & correction', 'Write 100–150 words', 'Write & Improve']]),
+      f.h2('Weekly writing rotation'),
+      f.table([['Day', 'Assignment'], ['Monday', 'Summarise a video or article'], ['Tuesday', 'Defend an opinion']]),
+      f.h2('90-day roadmap'),
+      f.li('Days 1–30 · Accuracy: establish a baseline and fix recurring grammar errors.'),
+      f.toggleHeading('Listening & shadowing · 15 min', [
+        f.li([b('Primary:'), f.t(' '), f.link('TED Talks'), f.t(' — talks')]),
+        f.li([f.link('TED-Ed'), f.t(' — clips')]),
+      ]),
+    ]
+    expect(extractFromBlocks(page, 'en').map((c) => c.front)).toEqual([])
+  })
+
+  it('finds nothing to study in the SKN MIPSA project tracker', () => {
+    const page = [
+      f.callout([b('What it is:'), f.t(' SKN MIPSA, a student research club at TUL.')]),
+      f.p([b('Official title:'), f.t(' System zwiększonej przepustowości dla pojazdów uprzywilejowanych')]),
+      f.p([b('Team:'), f.t(' Jan Sowiński, Błażej Koziełek, Ibrahim Mohamed')]),
+      f.p([b('Goal in one line (from Kamil):'), f.t(' build a demonstrator of JSAC/ISAC technology')]),
+      f.h3('Roadmap'),
+      f.num('✅ Already have: FMCW radar sensing simulator in MATLAB'),
+      f.h3('Research I need to do'),
+      f.todo('Learn the basics: what ISAC / JSAC is, how FMCW radar measures range and speed'),
+      f.todo('Read Project_Basics_&_Info.docx'),
+      f.h2('Updates log'),
+      f.li([b('16 Nov:'), f.t(' Kamil opened sign-ups for SKN MIPSA projects.')]),
+      f.li([b('Chat with Kamil:'), f.t(' first step is extending the simulator with OFDM sensing.')]),
+    ]
+    expect(extractFromBlocks(page, 'mipsa').map((c) => c.front)).toEqual([])
+  })
+
+  it('still reads real study notes written on the same page', () => {
+    const notes = [
+      f.toggle('How does FMCW radar measure range?', [f.p('From the beat frequency between the sent and received chirp: R = c·f_b / (2·S).')]),
+      f.li('OFDM – data spread over many orthogonal subcarriers'),
+      f.p([b('SDR'), f.t(' is a radio whose signal processing runs in software.')]),
+      f.table([['Term', 'Meaning'], ['ISAC', 'Integrated Sensing and Communication']]),
+    ]
+    expect(extractFromBlocks(notes, 'x').map((c) => c.front)).toEqual(['How does FMCW radar measure range?', 'OFDM', 'SDR', 'ISAC'])
+  })
+})
