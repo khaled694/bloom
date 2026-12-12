@@ -380,7 +380,12 @@ function SourceForm({ source, found, subjects, onClose }: { source?: Source; fou
             <>
               <Toggle label={`Write progress to “${mapping.status}”`} help="After you study a word, Bloom sets it to Learning, then Known once you remember it for weeks. Words you haven’t studied in Bloom are left alone." value={writeBack} onChange={setWriteBack} />
               {writeBack && mapping.statusValues && statusWarning(mapping.statusValues) && (
-                <p className="small" role="alert" style={{ color: 'var(--danger)', marginBottom: 8 }}>{statusWarning(mapping.statusValues)}</p>
+                <div className="row wrap" role="alert" style={{ marginBottom: 8, gap: 8 }}>
+                  <p className="small" style={{ color: 'var(--danger)', flex: 1, minWidth: 200 }}>{statusWarning(mapping.statusValues)}</p>
+                  {db0 && guessMapping(db0).statusValues && (
+                    <button type="button" className="ghost" onClick={() => setMap({ statusValues: guessMapping(db0).statusValues })}>Use suggested values</button>
+                  )}
+                </div>
               )}
               {writeBack && mapping.statusValues && (
                 <div className="mapgrid">

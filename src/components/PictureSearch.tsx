@@ -15,6 +15,7 @@ export function PictureSearchDialog({ query, lang = 'en', onPick, onClose }: {
   const [kind, setKind] = useState<PictureKind>('photo')
   const [results, setResults] = useState<Picture[] | null>(null)
   const [problems, setProblems] = useState<string[]>([])
+  const [broken, setBroken] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
   const [saving, setSaving] = useState<string | null>(null)
   const ctrl = useRef<AbortController | null>(null)
@@ -26,7 +27,7 @@ export function PictureSearchDialog({ query, lang = 'en', onPick, onClose }: {
     ctrl.current = c
     setBusy(true)
     const found = await searchPictures({ query: q, kind: k, lang, signal: c.signal })
-    if (!c.signal.aborted) { setResults(found.pictures); setProblems(found.problems); setBusy(false) }
+    if (!c.signal.aborted) { setBroken(new Set()); setResults(found.pictures); setProblems(found.problems); setBusy(false) }
   }
   // Search straight away for the card's word.
   useEffect(() => { run(); return () => ctrl.current?.abort() }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -60,7 +61,7 @@ export function PictureSearchDialog({ query, lang = 'en', onPick, onClose }: {
       </form>
 
       <div aria-live="polite" className="small muted" style={{ margin: '10px 0' }}>
-        {busy ? 'Searching Wikipedia, Wikimedia Commons and Openverse…' : results ? `${results.length} pictures found. Pick one to save it on the card.` : ''}
+        {busy ? 'Searching Wikipedia, Wikimedia Commons and Openverse…' : results ? `${results.length - broken.size} pictures found. Pick one to save it on the card.` : ''}
       </div>
 
       {results && !results.length && !busy && (
@@ -73,9 +74,9 @@ export function PictureSearchDialog({ query, lang = 'en', onPick, onClose }: {
       )}
 
       <div className="picgrid">
-        {results?.map((p) => (
+        {results?.filter((p) => !broken.has(p.id)).map((p) => (
           <button key={p.id} type="button" className="pic" onClick={() => pick(p)} disabled={!!saving} aria-label={`Use “${p.title}” from ${p.provider}`}>
-            <img src={p.thumb} alt="" loading="lazy" referrerPolicy="no-referrer" />
+            <img src={p.thumb} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken((b) => new Set(b).add(p.id))} />
             <span className="pic-meta">
               <strong>{p.title}</strong>
               <span>{creditOf(p)}</span>

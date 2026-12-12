@@ -26,6 +26,14 @@ export const creditOf = (p: Picture) => [p.author, p.license, p.provider].filter
 
 const stripHtml = (s?: string) => (s ?? '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim()
 
+/**
+ * Wikimedia only serves thumbnails in standard widths to outside apps; any other width is refused (HTTP 429/400).
+ * https://www.mediawiki.org/wiki/Common_thumbnail_sizes
+ */
+export const WIKI_THUMB = 330
+export const WIKI_LARGE = 960
+export const wikiSize = (url: string, width: number) => url.replace(/\/(\d+)px-/, `/${width}px-`)
+
 /* ---------- response parsers (pure, so they can be tested) ---------- */
 
 interface WikiPages {
@@ -50,7 +58,7 @@ export function parseWikipedia(data: WikiPages): Picture[] {
       provider: 'Wikipedia' as const,
       title: p.title,
       thumb: p.thumbnail!.source,
-      large: p.thumbnail!.source.replace(/\/(\d+)px-/, '/800px-'),
+      large: wikiSize(p.thumbnail!.source, WIKI_LARGE),
       license: 'see source page',
       page: p.fullurl,
     }))
@@ -67,7 +75,7 @@ export function parseCommons(data: WikiPages): Picture[] {
       provider: 'Wikimedia Commons' as const,
       title: stripHtml(meta.ObjectName?.value) || p.title.replace(/^File:/, '').replace(/\.\w+$/, ''),
       thumb: info.thumburl,
-      large: info.thumburl.replace(/\/(\d+)px-/, '/800px-'),
+      large: wikiSize(info.thumburl, WIKI_LARGE),
       author: stripHtml(meta.Artist?.value).slice(0, 80) || undefined,
       license: stripHtml(meta.LicenseShortName?.value) || undefined,
       page: info.descriptionurl,
@@ -167,12 +175,12 @@ export async function searchPictures({ query, kind = 'photo', lang = 'en', signa
   if (!q) return { pictures: [], problems }
   const wiki = `https://${lang}.wikipedia.org/w/api.php?` + new URLSearchParams({
     action: 'query', format: 'json', origin: '*', generator: 'search', gsrsearch: kind === 'diagram' ? `${q} diagram` : q,
-    gsrlimit: '4', prop: 'pageimages|info', piprop: 'thumbnail|name', pithumbsize: '400', inprop: 'url',
+    gsrlimit: '4', prop: 'pageimages|info', piprop: 'thumbnail|name', pithumbsize: String(WIKI_THUMB), inprop: 'url',
   })
   const commons = 'https://commons.wikimedia.org/w/api.php?' + new URLSearchParams({
     action: 'query', format: 'json', origin: '*', generator: 'search', gsrnamespace: '6',
     gsrsearch: `${q} ${kind === 'diagram' ? 'filetype:drawing' : 'filetype:bitmap'}`, gsrlimit: '8',
-    prop: 'imageinfo', iiprop: 'url|extmetadata', iiurlwidth: '400', iiextmetadatafilter: 'Artist|LicenseShortName|ObjectName',
+    prop: 'imageinfo', iiprop: 'url|extmetadata', iiurlwidth: String(WIKI_THUMB), iiextmetadatafilter: 'Artist|LicenseShortName|ObjectName',
   })
   const openverse = 'https://api.openverse.org/v1/images/?' + new URLSearchParams({ q, page_size: '8', mature: 'false' })
 

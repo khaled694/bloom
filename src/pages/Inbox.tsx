@@ -185,7 +185,7 @@ function InboxRow({ item, subjects }: { item: InboxItem; subjects: Subject[] }) 
           {lang && <SpeakButton text={front} lang={lang} small />}
         </div>
         <textarea className="input" value={back} onChange={(e) => setBack(e.target.value)} onBlur={keep} aria-label="Back" rows={1} placeholder="Answer or meaning" />
-        {(example || item.rule === 'row') && <input className="input" value={example} onChange={(e) => setExample(e.target.value)} onBlur={keep} aria-label="Example" placeholder="Example sentence (optional)" />}
+        {(example || item.rule === 'row') && <textarea className="input" rows={1} value={example} onChange={(e) => setExample(e.target.value)} onBlur={keep} aria-label="Example" placeholder="Example sentence (optional)" />}
         <div className="row wrap small muted" style={{ gap: 8 }}>
           <span className="chip">{RULE_LABEL[item.rule as Rule] ?? item.rule}</span>
           {item.imageCredit && <span className="credit">Picture: {item.imageCredit}</span>}

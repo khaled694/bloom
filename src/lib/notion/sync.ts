@@ -16,7 +16,7 @@ import type { Card, CardOrigin, InboxItem, Source } from '../../db/types'
 import { isMature } from '../scheduler'
 import type { WordInfo } from '../dictionary'
 import { backFromInfo } from '../dictionary'
-import type { NotionApi } from './client'
+import { explainError, type NotionApi } from './client'
 import { extractFromBlocks, guessMapping, mapRow, type Candidate } from './extract'
 import { pageTitle } from './text'
 
@@ -99,7 +99,7 @@ async function fromPages(api: NotionApi, source: Source, opts: SyncOptions, repo
         for (const b of blocks) if (b.type === 'child_page') queue.push({ id: b.id, title: b.title || 'Untitled', depth: depth + 1 })
       }
     } catch (e) {
-      report.errors.push(`${title}: ${(e as Error).message}`)
+      report.errors.push(`${title}: ${explainError(e)}`)
     }
   }
   return { candidates, complete: seen.size < max && report.errors.length === 0, newest }
@@ -248,7 +248,7 @@ export async function syncSource(api: NotionApi, source: Source, opts: SyncOptio
         await db.cards.update(card.id, { origin: { ...card.origin!, status: want } })
         writes++
       } catch (e) {
-        report.errors.push(`Couldn’t update “${card.front}” in Notion: ${(e as Error).message}`)
+        report.errors.push(`Couldn’t update “${card.front}” in Notion: ${explainError(e)}`)
         break
       }
     }
@@ -273,8 +273,8 @@ export async function syncAll(api: NotionApi, opts: SyncOptions = {}, onProgress
       for (const k of ['added', 'inbox', 'updated', 'linked', 'paused', 'written', 'pages'] as const) total[k] += r[k]
       total.errors.push(...r.errors)
     } catch (e) {
-      total.errors.push(`${source.title}: ${(e as Error).message}`)
-      await db.sources.update(source.id, { lastRunAt: Date.now(), lastResult: `Couldn’t sync: ${(e as Error).message}` })
+      total.errors.push(`${source.title}: ${explainError(e)}`)
+      await db.sources.update(source.id, { lastRunAt: Date.now(), lastResult: `Couldn’t sync: ${explainError(e)}` })
     }
   }
   return total
