@@ -33,7 +33,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 export function explainError(e: unknown): string {
   if (e instanceof NotionError) {
     if (e.status === 401) return 'Notion did not accept the key. Check that you copied the whole "Internal Integration Secret".'
-    if (e.status === 404 || e.code === 'object_not_found') return 'Bloom can’t see that page. In Notion, open it → ••• → Connections → add your Bloom integration.'
+    if (e.status === 404 || e.code === 'object_not_found') return 'Bloom isn’t allowed to read this page. In Notion, open the page → ••• → Connections → Bloom (or add it on the Bloom connection’s Access tab).'
     if (e.status === 403) return 'The integration isn’t allowed to do that. In Notion’s integration settings, give it “Read content” and “Update content”.'
     if (e.status === 429) return 'Notion asked Bloom to slow down. Try again in a minute.'
     return `Notion error: ${e.message}`

@@ -19,7 +19,7 @@ describe('picture search', () => {
   it('reads Wikipedia, Commons and Openverse answers', () => {
     const w = parseWikipedia(wiki)
     expect(w).toHaveLength(1)
-    expect(w[0].large).toContain('/800px-Router.jpg')
+    expect(w[0].large).toContain('/960px-Router.jpg') // a standard Wikimedia width
     const c = parseCommons(commons)
     expect(c[0]).toMatchObject({ title: 'Cisco 1841', author: 'Jane Doe', license: 'CC BY-SA 3.0' })
     expect(creditOf(c[0])).toBe('Jane Doe · CC BY-SA 3.0 · Wikimedia Commons')
