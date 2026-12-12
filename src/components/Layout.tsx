@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { CalendarDays, ChartColumn, FileText, Flame, LayoutGrid, Library, Moon, Play, Plus, Search, Settings as Cog, Sprout, Sun } from 'lucide-react'
+import { CalendarDays, ChartColumn, FileText, Flame, Inbox, LayoutGrid, Library, Moon, Play, Plug, Plus, Search, Settings as Cog, Sprout, Sun } from 'lucide-react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from '../db/db'
+import { startAutoSync } from '../lib/notion/service'
 import { DOT, Logo } from './Art'
 import { Toast } from './ui'
 import { Overlays } from './Overlays'
@@ -13,6 +16,7 @@ import { dailyUpdateCheck, openExternal, type UpdateInfo } from '../lib/updates'
 const NAV = [
   { to: '/', label: 'Overview', icon: LayoutGrid, end: true },
   { to: '/library', label: 'My library', icon: Library },
+  { to: '/inbox', label: 'Inbox', icon: Inbox },
   { to: '/practice', label: 'Practice', icon: Play },
   { to: '/exams', label: 'Exams', icon: FileText },
   { to: '/planner', label: 'Study planner', icon: CalendarDays },
@@ -44,6 +48,8 @@ export function Layout() {
   const immersive = loc.pathname.startsWith('/study') || loc.pathname.startsWith('/exams/run')
   const [update, setUpdate] = useState<UpdateInfo | null>(null)
   useEffect(() => { dailyUpdateCheck().then(setUpdate) }, [])
+  useEffect(() => startAutoSync(() => useSettings.getState().notionAutoSync), [])
+  const inboxCount = useLiveQuery(() => db.inbox.count(), [], 0)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -70,6 +76,7 @@ export function Layout() {
               {NAV.map((n) => (
                 <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => (isActive || (n.to === '/library' && loc.pathname.startsWith('/deck')) ? 'active' : '')}>
                   <n.icon size={19} strokeWidth={1.8} aria-hidden />{n.label}
+                  {n.to === '/inbox' && inboxCount > 0 && <span className="navcount"><span className="sr-only">, </span>{inboxCount}<span className="sr-only"> waiting</span></span>}
                 </NavLink>
               ))}
             </nav>
@@ -84,7 +91,10 @@ export function Layout() {
             </nav>
           </div>
           <div className="side-bottom">
-            <nav className="nav"><NavLink to="/settings"><Cog size={19} strokeWidth={1.8} aria-hidden />Settings</NavLink></nav>
+            <nav className="nav" aria-label="More">
+              <NavLink to="/connections"><Plug size={19} strokeWidth={1.8} aria-hidden />Connections</NavLink>
+              <NavLink to="/settings"><Cog size={19} strokeWidth={1.8} aria-hidden />Settings</NavLink>
+            </nav>
             <div className="row" style={{ padding: '12px 8px 0' }}>
               <div className="avatar">{(name || 'K').slice(0, 1).toUpperCase()}</div>
               <div><strong style={{ fontSize: 12 }}>My workspace</strong><div className="muted small">Personal garden</div></div>

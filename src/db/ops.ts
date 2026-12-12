@@ -16,9 +16,11 @@ export async function updateSubject(id: string, patch: Partial<Subject>) {
 }
 
 export async function deleteSubject(id: string) {
-  await db.transaction('rw', db.subjects, db.cards, db.logs, async () => {
+  await db.transaction('rw', [db.subjects, db.cards, db.logs, db.sources, db.inbox], async () => {
     await db.cards.where('subjectId').equals(id).delete()
     await db.logs.where('subjectId').equals(id).delete()
+    await db.inbox.where('subjectId').equals(id).delete()
+    await db.sources.where('subjectId').equals(id).delete()
     await db.subjects.delete(id)
   })
 }
@@ -34,6 +36,8 @@ export interface NewCardInput {
   imageFront?: string
   imageBack?: string
   choices?: string[]
+  imageCredit?: string
+  origin?: import('./types').CardOrigin
   tags?: string[]
   source?: CardSource
 }
@@ -49,6 +53,8 @@ export function buildCard(input: NewCardInput, now = Date.now()): Card {
     imageFront: input.imageFront,
     imageBack: input.imageBack,
     choices: input.choices?.map((c) => c.trim()).filter(Boolean),
+    imageCredit: input.imageCredit,
+    origin: input.origin,
     tags: input.tags ?? [],
     suspended: false,
     flagged: false,

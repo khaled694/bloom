@@ -1,5 +1,7 @@
+import { Toggle } from '../components/ui'
 import { useRef, useState } from 'react'
-import { Download, Trash2, Upload } from 'lucide-react'
+import { Download, Inbox, Plug, Trash2, Upload } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useSettings, type Density, type Mode, type Motion, type Theme } from '../store/settings'
 import { exportAll, importAll, removeSampleData } from '../db/seed'
 import { notify } from '../store/ui'
@@ -9,15 +11,6 @@ function Seg<T extends string | number>({ label, value, options, onChange }: { l
   return (
     <div className="seg" role="radiogroup" aria-label={label}>
       {options.map(([v, l]) => <button key={String(v)} role="radio" aria-checked={value === v} onClick={() => onChange(v)}>{l}</button>)}
-    </div>
-  )
-}
-
-function Toggle({ label, help, value, onChange }: { label: string; help: string; value: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <div className="settings-item">
-      <div><strong>{label}</strong><p className="small muted">{help}</p></div>
-      <button className="switch" role="switch" aria-checked={value} aria-label={label} onClick={() => onChange(!value)} />
     </div>
   )
 }
@@ -48,6 +41,14 @@ export default function Settings() {
       </div>
       <div className="grid2" style={{ alignItems: 'start' }}>
         <div className="stack" style={{ gap: 16 }}>
+          <div className="card mobile-only-card">
+            <h2>Your notes</h2>
+            <p className="small muted" style={{ margin: '6px 0 12px' }}>Bring words and notes in from Notion.</p>
+            <div className="row wrap">
+              <Link className="ghost" to="/connections"><Plug size={17} aria-hidden />Connections</Link>
+              <Link className="ghost" to="/inbox"><Inbox size={17} aria-hidden />Inbox</Link>
+            </div>
+          </div>
           <div className="card">
             <h2>Experience mode</h2>
             <div className="grid3" role="radiogroup" aria-label="Experience mode" style={{ marginTop: 14, gap: 10 }}>

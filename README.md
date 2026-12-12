@@ -31,7 +31,9 @@ npm run build       # type-check and build the web bundle
 - `src/db/` — data model (Dexie / IndexedDB), study queue, reviews, undo, sample decks, backup
 - `src/lib/scheduler.ts` — FSRS scheduling (ts-fsrs), interval previews
 - `src/lib/dictionary.ts` — word lists → cards (free Dictionary API + optional translation)
-- `src/pages/` — Overview, Study, Library, Deck, Card editor, Add cards, Practice, Exams, Garden, Planner, Insights, Settings
+- `src/lib/notion/` — Notion client, Bloom's rule-based card extractor, sync engine (with tests and a fake workspace)
+- `src/lib/pictures.ts` — picture search on Wikipedia, Wikimedia Commons and Openverse
+- `src/pages/` — Overview, Study, Library, Deck, Card editor, Add cards, Inbox, Connections, Practice, Exams, Garden, Planner, Insights, Settings
 - `src/styles/` — design tokens (light/dark) and styles from the Bloom design
 - `src-tauri/` — Windows desktop shell, global shortcut **Ctrl+Shift+B** for quick add
 
@@ -46,6 +48,25 @@ npm run build       # type-check and build the web bundle
 
 Question-bank cards keep their wrong answers for quizzes and mock exams, and still work as normal flashcards.
 
+## Connect Notion (Windows app)
+1. Open [notion.so/my-integrations](https://www.notion.so/my-integrations) → **New integration** → name it *Bloom*, type *Internal*, capabilities **Read content** and **Update content**.
+2. Copy the **Internal Integration Secret**, open Bloom → **Connections**, paste it and press **Connect**. It's stored in Windows Credential Manager.
+3. In Notion, share only what Bloom may read: open a page or database → **•••** → **Connections** → **Bloom**.
+4. In Bloom, **Choose what to sync**, pick the subject it feeds, and check the preview.
+
+New cards wait in the **Inbox**. Bloom finds them with its own rules, no AI:
+
+| Write this in Notion | Card |
+|---|---|
+| Database row (Word, Meaning, Example, Status) | Word → Meaning; Status gets Learning/Known as you study |
+| ▸ Toggle with content inside | Toggle title → content |
+| `ubiquitous – found everywhere`, `OSPF = link-state`, `grasp: understand` | term → meaning |
+| A short list item with indented items | item → nested items |
+| Table with Word/Term and Meaning/Definition columns | one card per row |
+| `Q: … A: …`, or a heading ending in `?` | question → text under it |
+| **Bold term** at the start of a line | term → rest of the line |
+| Highlighted or underlined words in a sentence | fill in the blank |
+
 ## Updates
 The Windows app checks GitHub once a day and shows a banner when a newer release is out (**Settings → About Bloom** checks on demand).
 
@@ -57,6 +78,6 @@ The Windows app checks GitHub once a day and shows a banner when a newer release
 | Quiz | 1–4 answer · Enter next |
 
 ## Privacy
-No account, no tracking, no leaderboards. Data lives in the app on your device; use **Settings → Back up** to save a copy. Only the word lookup (paste a list / quick add) talks to the internet, and only to send the word being looked up.
+No account, no tracking, no leaderboards. Data lives in the app on your device; use **Settings → Back up** to save a copy. Only these talk to the internet: the word lookup (sends the word), picture search (sends the search words), the update check, and Notion sync (only the pages you shared with Bloom).
 
 See `PLAN.md` for the roadmap.

@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { Card, ExamResult, Goal, ReviewLog, Subject } from './types'
+import type { Card, ExamResult, Goal, InboxItem, ReviewLog, Source, Subject } from './types'
 
 export class BloomDB extends Dexie {
   subjects!: EntityTable<Subject, 'id'>
@@ -7,6 +7,8 @@ export class BloomDB extends Dexie {
   logs!: EntityTable<ReviewLog, 'id'>
   exams!: EntityTable<ExamResult, 'id'>
   goals!: EntityTable<Goal, 'id'>
+  sources!: EntityTable<Source, 'id'>
+  inbox!: EntityTable<InboxItem, 'id'>
 
   constructor(name = 'bloom') {
     super(name)
@@ -16,6 +18,12 @@ export class BloomDB extends Dexie {
       logs: '++id, cardId, subjectId, reviewedAt',
       exams: '++id, subjectId, takenAt',
       goals: 'id, date, subjectId',
+    })
+    // v0.4: Notion sources, the inbox, and an index to find cards by where they came from.
+    this.version(2).stores({
+      cards: 'id, subjectId, mem.due, mem.state, createdAt, suspended, flagged, origin.key',
+      sources: 'id, notionId, subjectId',
+      inbox: 'id, sourceId, subjectId, origin.key, createdAt',
     })
   }
 }

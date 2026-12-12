@@ -10,6 +10,7 @@ import { notify } from '../store/ui'
 import type { Card } from '../db/types'
 import { subjectLang } from '../lib/speech'
 import { SpeakButton } from '../components/Speak'
+import { wikiLang } from '../lib/pictures'
 
 export default function CardEditor() {
   const { id } = useParams()
@@ -26,16 +27,18 @@ export default function CardEditor() {
   const [showCode, setShowCode] = useState(false)
   const [imageFront, setImageFront] = useState<string | undefined>()
   const [imageBack, setImageBack] = useState<string | undefined>()
+  const [imageCredit, setImageCredit] = useState<string | undefined>()
   const [tags, setTags] = useState('')
   const [flip, setFlip] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const pictureLang = wikiLang(subjectLang(subjects?.find((s) => s.id === subjectId)))
 
   useEffect(() => {
     if (isNew) return
     db.cards.get(id!).then((c) => {
       if (!c) return
       setCard(c); setSubjectId(c.subjectId); setFront(c.front); setBack(c.back); setExample(c.example ?? '')
-      setCode(c.code ?? ''); setShowCode(!!c.code); setImageFront(c.imageFront); setImageBack(c.imageBack); setTags(c.tags.join(', '))
+      setCode(c.code ?? ''); setShowCode(!!c.code); setImageFront(c.imageFront); setImageBack(c.imageBack); setImageCredit(c.imageCredit); setTags(c.tags.join(', '))
     })
   }, [id, isNew])
 
@@ -45,7 +48,7 @@ export default function CardEditor() {
 
   const save = async (another = false) => {
     if (!front.trim() || (!back.trim() && !imageBack) || !subjectId) { notify('Add a question and an answer first'); return }
-    const data = { subjectId, front, back, example: example || undefined, code: showCode ? code || undefined : undefined, imageFront, imageBack, tags: tags.split(',').map((t) => t.trim()).filter(Boolean) }
+    const data = { subjectId, front, back, example: example || undefined, code: showCode ? code || undefined : undefined, imageFront, imageBack, imageCredit: imageFront || imageBack ? imageCredit : undefined, tags: tags.split(',').map((t) => t.trim()).filter(Boolean) }
     if (isNew) {
       if ((await existingFronts(subjectId)).has(normText(front))) notify('Note: a card with the same front already exists')
       await addCard({ ...data, source: 'manual' })
@@ -75,10 +78,10 @@ export default function CardEditor() {
           ) : (
             <button type="button" className="link" onClick={() => setShowCode(true)}><Code size={16} />Add a code block</button>
           )}
-          <ImageField label="Picture on the front (optional)" value={imageFront} onChange={setImageFront} />
+          <ImageField label="Picture on the front (optional)" value={imageFront} onChange={setImageFront} searchFor={front} lang={pictureLang} credit={imageCredit} onCredit={setImageCredit} />
           <label className="field"><span>Back · answer</span><textarea value={back} onChange={(e) => setBack(e.target.value)} placeholder="Write a short, clear answer…" /></label>
           <label className="field"><span>Example (optional)</span><input value={example} onChange={(e) => setExample(e.target.value)} placeholder="A sentence that uses it" /></label>
-          <ImageField label="Picture on the back (optional)" value={imageBack} onChange={setImageBack} />
+          <ImageField label="Picture on the back (optional)" value={imageBack} onChange={setImageBack} searchFor={front} lang={pictureLang} credit={imageCredit} onCredit={setImageCredit} />
           <label className="field"><span>Tags (comma separated)</span><input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="ospf, area-0" /></label>
           <div className="row wrap">
             <button className="btn" type="submit"><Check size={17} />Save card</button>

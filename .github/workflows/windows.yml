@@ -3,14 +3,20 @@ name: Build Windows app
 # Builds the Windows installer and publishes it as a GitHub Release named after the
 # version in src-tauri/tauri.conf.json (for example v0.2.0). Run it from the Actions tab,
 # or it runs by itself when a pull request is merged into main.
+# Running it by hand with "publish" off only builds the installer (a dry run for a branch before merging).
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish a GitHub Release (off = just build and check)'
+        type: boolean
+        default: true
   push:
     branches: [main]
     paths-ignore: ['**.md']
 
 concurrency:
-  group: windows-release
+  group: windows-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -35,7 +41,9 @@ jobs:
       - run: npm ci
       - run: npm test
 
-      - uses: tauri-apps/tauri-action@v0
+      - name: Build and publish release
+        if: github.event_name != 'workflow_dispatch' || inputs.publish
+        uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -44,6 +52,10 @@ jobs:
           releaseBody: 'Download **Bloom_…_x64-setup.exe** below and run it. Your cards stay on your PC.'
           releaseDraft: false
           prerelease: false
+
+      - name: Build only (dry run)
+        if: github.event_name == 'workflow_dispatch' && !inputs.publish
+        uses: tauri-apps/tauri-action@v0
 
       - uses: actions/upload-artifact@v4
         with:

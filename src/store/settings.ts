@@ -22,6 +22,7 @@ export interface Settings {
   newPerDay: number
   captureDeckId: string | null
   translateTo: string // '' = off, 'ar' = Arabic
+  notionAutoSync: boolean // sync when Bloom opens and every 30 minutes
   set: (patch: Partial<Omit<Settings, 'set'>>) => void
 }
 
@@ -42,6 +43,7 @@ export const useSettings = create<Settings>()(
       newPerDay: 20,
       captureDeckId: null,
       translateTo: 'ar',
+      notionAutoSync: true,
       set: (patch) => set(patch),
     }),
     { name: 'bloom-settings' },

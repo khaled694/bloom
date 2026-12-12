@@ -15,6 +15,8 @@ const Garden = lazy(() => import('./pages/Garden'))
 const Planner = lazy(() => import('./pages/Planner'))
 const Insights = lazy(() => import('./pages/Insights'))
 const Settings = lazy(() => import('./pages/Settings'))
+const Inbox = lazy(() => import('./pages/Inbox'))
+const Connections = lazy(() => import('./pages/Connections'))
 const PracticeHub = lazy(() => import('./pages/Practice').then((m) => ({ default: m.PracticeHub })))
 const Quiz = lazy(() => import('./pages/Practice').then((m) => ({ default: m.Quiz })))
 const Match = lazy(() => import('./pages/Practice').then((m) => ({ default: m.Match })))
@@ -67,6 +69,8 @@ export default function App() {
             <Route path="planner" element={<Planner />} />
             <Route path="insights" element={<Insights />} />
             <Route path="settings" element={<Settings />} />
+            <Route path="inbox" element={<Inbox />} />
+            <Route path="connections" element={<Connections />} />
             <Route path="study" element={<Study />} />
             <Route path="*" element={<Dashboard />} />
           </Route>

@@ -184,6 +184,7 @@ export default function Study() {
                   <p className="answer-text">{card.back}</p>
                   {card.example && <p className="muted" style={{ fontStyle: 'italic', marginTop: 10 }}>{card.example}</p>}
                   {card.imageBack && <img src={card.imageBack} alt="" />}
+                  {card.imageCredit && (card.imageFront || card.imageBack) && <p className="credit">Picture: {card.imageCredit}</p>}
                 </>
               ) : (
                 <p className="muted small" style={{ marginTop: 14 }}>Think of the answer before revealing it.</p>
