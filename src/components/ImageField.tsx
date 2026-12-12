@@ -5,13 +5,12 @@ import { imageFromTransfer, imageToDataUrl } from '../lib/images'
 import { notify } from '../store/ui'
 
 /** Picture picker: drop, paste (Ctrl V while focused), browse, or search online for `searchFor`. Value is a data URL. */
-export function ImageField({ label, value, onChange, searchFor, lang, credit, onCredit }: {
+export function ImageField({ label, value, onChange, searchFor, credit, onCredit }: {
   label: string
   value?: string
   onChange: (v: string | undefined) => void
   /** The word to search pictures for. Leave out to hide online search. */
   searchFor?: string
-  lang?: string
   credit?: string
   onCredit?: (credit: string | undefined) => void
 }) {
@@ -56,7 +55,7 @@ export function ImageField({ label, value, onChange, searchFor, lang, credit, on
         </button>
       )}
       {!value && find && <div className="row">{find}</div>}
-      {searching && searchFor && <PictureSearchDialog query={searchFor} lang={lang} onPick={(img, c) => set(img, c)} onClose={() => setSearching(false)} />}
+      {searching && searchFor && <PictureSearchDialog query={searchFor} onPick={(img, c) => set(img, c)} onClose={() => setSearching(false)} />}
       <input ref={input} type="file" accept="image/*" hidden onChange={(e) => { take(e.target.files?.[0]); e.target.value = '' }} />
     </div>
   )

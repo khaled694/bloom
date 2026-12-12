@@ -10,7 +10,7 @@ import { PictureSearchDialog } from '../components/PictureSearch'
 import { SpeakButton } from '../components/Speak'
 import { notify } from '../store/ui'
 import { subjectLang } from '../lib/speech'
-import { downloadPicture, searchPictures, wikiLang } from '../lib/pictures'
+import { downloadPicture, searchPictures } from '../lib/pictures'
 import { RULE_LABEL, type Rule } from '../lib/notion/extract'
 import { approveInbox, discardInbox, fillInbox } from '../lib/notion/sync'
 import { lookupEnglish } from '../lib/dictionary'
@@ -56,8 +56,7 @@ export default function Inbox() {
     const problems = new Set<string>()
     for (const [n, i] of todo.entries()) {
       setBusyAll(`Finding pictures ${n + 1} of ${todo.length}…`)
-      const lang = wikiLang(subjectLang(subjects?.find((s) => s.id === i.subjectId)))
-      const found = await searchPictures({ query: i.front, lang })
+      const found = await searchPictures({ query: i.front })
       found.problems.forEach((p) => problems.add(p))
       // If the best match won't download, try the next ones (they often come from another library).
       for (const pic of found.pictures.slice(0, 4)) {
@@ -213,7 +212,6 @@ function InboxRow({ item, subjects, onAdded }: { item: InboxItem; subjects: Subj
       {picking && (
         <PictureSearchDialog
           query={front}
-          lang={wikiLang(lang)}
           onClose={() => setPicking(false)}
           onPick={(image, credit) => db.inbox.update(item.id, { imageFront: image, imageCredit: credit })}
         />

@@ -32,7 +32,7 @@ npm run build       # type-check and build the web bundle
 - `src/lib/scheduler.ts` — FSRS scheduling (ts-fsrs), interval previews
 - `src/lib/dictionary.ts` — word lists → cards (free Dictionary API + optional translation)
 - `src/lib/notion/` — Notion client, Bloom's rule-based card extractor, sync engine (with tests and a fake workspace)
-- `src/lib/pictures.ts` — picture search on Wikipedia, Wikimedia Commons and Openverse
+- `src/lib/pictures.ts` — picture search through Openverse (includes Wikimedia Commons, Flickr, museums)
 - `src/pages/` — Overview, Study, Library, Deck, Card editor, Add cards, Inbox, Connections, Practice, Exams, Garden, Planner, Insights, Settings
 - `src/styles/` — design tokens (light/dark) and styles from the Bloom design
 - `src-tauri/` — Windows desktop shell, global shortcut **Ctrl+Shift+B** for quick add
