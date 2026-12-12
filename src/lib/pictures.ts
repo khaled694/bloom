@@ -1,9 +1,11 @@
 /**
- * Picture search for cards, using free services that need no account or key:
- *   Wikipedia   – the main picture of the article that best matches the word (great for things and concepts)
- *   Wikimedia Commons – photos, and drawings/diagrams when you ask for diagrams
- *   Openverse   – millions of openly licensed photos (good for everyday and abstract words)
- * Every picture keeps a credit line (author · licence · where it came from), as the licences require.
+ * Picture search for cards, through Openverse (free, no account or key).
+ * Openverse indexes hundreds of millions of openly licensed images from Wikimedia Commons, Flickr,
+ * museums and more, and serves them from its own thumbnail server.
+ *
+ * Why not ask Wikipedia/Commons directly? Since 2026 Wikimedia's image server refuses most requests
+ * from apps (HTTP 429/403), which showed up as broken pictures in Bloom. Openverse still includes
+ * Wikimedia's pictures, so nothing is lost. Every picture keeps a credit line, as the licences require.
  */
 import { imageToDataUrl } from './images'
 import { httpFetch } from './net'
@@ -12,76 +14,25 @@ export type PictureKind = 'photo' | 'diagram'
 
 export interface Picture {
   id: string
-  provider: 'Wikipedia' | 'Wikimedia Commons' | 'Openverse'
+  provider: 'Openverse'
+  /** Where the picture originally comes from, e.g. "Wikimedia Commons", "Flickr". */
+  source?: string
   title: string
   thumb: string
-  /** A larger version to save on the card. */
+  /** The version saved on the card. */
   large: string
   author?: string
   license?: string
   page?: string
 }
 
-export const creditOf = (p: Picture) => [p.author, p.license, p.provider].filter(Boolean).join(' · ')
+export const creditOf = (p: Picture) => [p.author, p.license, p.source ?? p.provider].filter(Boolean).join(' · ')
 
-const stripHtml = (s?: string) => (s ?? '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim()
-
-/**
- * Wikimedia only serves thumbnails in standard widths to outside apps; any other width is refused (HTTP 429/400).
- * https://www.mediawiki.org/wiki/Common_thumbnail_sizes
- */
-export const WIKI_THUMB = 330
-export const WIKI_LARGE = 960
-export const wikiSize = (url: string, width: number) => url.replace(/\/(\d+)px-/, `/${width}px-`)
-
-/* ---------- response parsers (pure, so they can be tested) ---------- */
-
-interface WikiPages {
-  query?: { pages?: Record<string, {
-    title: string
-    index?: number
-    thumbnail?: { source: string; width: number; height: number }
-    pageimage?: string
-    fullurl?: string
-    imageinfo?: { thumburl?: string; url: string; descriptionurl?: string; mime?: string; extmetadata?: Record<string, { value: string }> }[]
-  }> }
+const SOURCE_NAMES: Record<string, string> = {
+  wikimedia: 'Wikimedia Commons', flickr: 'Flickr', nasa: 'NASA', smithsonian: 'Smithsonian', rawpixel: 'rawpixel',
+  stocksnap: 'StockSnap', europeana: 'Europeana', met: 'The Met', nypl: 'NYPL', sciencemuseum: 'Science Museum',
 }
-
-const ordered = (data: WikiPages) => Object.values(data.query?.pages ?? {}).sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
-
-/** Wikipedia search with page images → the articles' main pictures, best match first. */
-export function parseWikipedia(data: WikiPages): Picture[] {
-  return ordered(data)
-    .filter((p) => p.thumbnail?.source)
-    .map((p) => ({
-      id: `wp:${p.title}`,
-      provider: 'Wikipedia' as const,
-      title: p.title,
-      thumb: p.thumbnail!.source,
-      large: wikiSize(p.thumbnail!.source, WIKI_LARGE),
-      license: 'see source page',
-      page: p.fullurl,
-    }))
-}
-
-/** Commons file search with image info → pictures with author and licence. */
-export function parseCommons(data: WikiPages): Picture[] {
-  return ordered(data).flatMap((p) => {
-    const info = p.imageinfo?.[0]
-    if (!info?.thumburl) return []
-    const meta = info.extmetadata ?? {}
-    return [{
-      id: `wc:${p.title}`,
-      provider: 'Wikimedia Commons' as const,
-      title: stripHtml(meta.ObjectName?.value) || p.title.replace(/^File:/, '').replace(/\.\w+$/, ''),
-      thumb: info.thumburl,
-      large: wikiSize(info.thumburl, WIKI_LARGE),
-      author: stripHtml(meta.Artist?.value).slice(0, 80) || undefined,
-      license: stripHtml(meta.LicenseShortName?.value) || undefined,
-      page: info.descriptionurl,
-    }]
-  })
-}
+const sourceName = (s?: string) => (s ? SOURCE_NAMES[s] ?? s.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase()) : undefined)
 
 interface OpenverseResult {
   id: string
@@ -92,37 +43,30 @@ interface OpenverseResult {
   license?: string
   license_version?: string
   foreign_landing_url?: string
+  source?: string
 }
 
 export function parseOpenverse(data: { results?: OpenverseResult[] }): Picture[] {
-  return (data.results ?? []).map((r) => ({
-    id: `ov:${r.id}`,
-    provider: 'Openverse' as const,
-    title: r.title || 'Untitled',
-    thumb: r.thumbnail || r.url,
-    large: r.thumbnail || r.url,
-    author: r.creator || undefined,
-    license: r.license ? `CC ${r.license.toUpperCase()}${r.license_version ? ' ' + r.license_version : ''}`.replace('CC PDM', 'Public domain').replace('CC CC0', 'CC0') : undefined,
-    page: r.foreign_landing_url,
-  }))
+  return (data.results ?? [])
+    // Only Openverse's own thumbnails: the original hosts (like upload.wikimedia.org) may refuse apps.
+    .filter((r) => r.thumbnail)
+    .map((r) => ({
+      id: `ov:${r.id}`,
+      provider: 'Openverse' as const,
+      source: sourceName(r.source),
+      title: r.title || 'Untitled',
+      thumb: r.thumbnail!,
+      large: r.thumbnail!,
+      author: r.creator || undefined,
+      license: r.license ? `CC ${r.license.toUpperCase()}${r.license_version ? ' ' + r.license_version : ''}`.replace('CC PDM', 'Public domain').replace('CC CC0', 'CC0') : undefined,
+      page: r.foreign_landing_url,
+    }))
 }
 
-/** Puts the best matches first and drops repeats: Wikipedia's article picture, then a mix of the others. */
-export function rankPictures(groups: Picture[][], limit = 12): Picture[] {
+/** Drops repeats and keeps the best matches (Openverse already sorts by relevance). */
+export function rankPictures(pictures: Picture[], limit = 12): Picture[] {
   const seen = new Set<string>()
-  const out: Picture[] = []
-  const add = (p: Picture) => {
-    const k = p.thumb.replace(/\/\d+px-/, '/')
-    if (seen.has(k) || out.length >= limit) return
-    seen.add(k)
-    out.push(p)
-  }
-  const [first, ...rest] = groups
-  first?.slice(0, 2).forEach(add)
-  const longest = Math.max(0, ...rest.map((g) => g.length))
-  for (let i = 0; i < longest; i++) for (const g of rest) if (g[i]) add(g[i])
-  first?.slice(2).forEach(add)
-  return out
+  return pictures.filter((p) => !seen.has(p.thumb) && seen.add(p.thumb)).slice(0, limit)
 }
 
 const FILLER = new Set('what which who whom whose why how when where does do did is are was were be been can could should would will the a an of in on at to for from by with and or but use used uses using its it this that these those your my our their there here into than then about between difference explain define meaning mean means pick'.split(' '))
@@ -158,38 +102,23 @@ async function getJson<T>(name: string, url: string, problems: string[], signal?
 export interface PictureSearch {
   query: string
   kind?: PictureKind
-  /** Two-letter language for Wikipedia, e.g. "en", "de", "pl". */
-  lang?: string
   signal?: AbortSignal
 }
 
 export interface PictureResults {
   pictures: Picture[]
-  /** Why a library gave nothing, e.g. "Wikipedia refused the search (error 403)". */
+  /** Why nothing came back, e.g. "Openverse refused the search (error 429…)". */
   problems: string[]
 }
 
-export async function searchPictures({ query, kind = 'photo', lang = 'en', signal }: PictureSearch): Promise<PictureResults> {
+export async function searchPictures({ query, kind = 'photo', signal }: PictureSearch): Promise<PictureResults> {
   const q = pictureQuery(query)
   const problems: string[] = []
   if (!q) return { pictures: [], problems }
-  const wiki = `https://${lang}.wikipedia.org/w/api.php?` + new URLSearchParams({
-    action: 'query', format: 'json', origin: '*', generator: 'search', gsrsearch: kind === 'diagram' ? `${q} diagram` : q,
-    gsrlimit: '4', prop: 'pageimages|info', piprop: 'thumbnail|name', pithumbsize: String(WIKI_THUMB), inprop: 'url',
-  })
-  const commons = 'https://commons.wikimedia.org/w/api.php?' + new URLSearchParams({
-    action: 'query', format: 'json', origin: '*', generator: 'search', gsrnamespace: '6',
-    gsrsearch: `${q} ${kind === 'diagram' ? 'filetype:drawing' : 'filetype:bitmap'}`, gsrlimit: '8',
-    prop: 'imageinfo', iiprop: 'url|extmetadata', iiurlwidth: String(WIKI_THUMB), iiextmetadatafilter: 'Artist|LicenseShortName|ObjectName',
-  })
-  const openverse = 'https://api.openverse.org/v1/images/?' + new URLSearchParams({ q, page_size: '8', mature: 'false' })
-
-  const [w, c, o] = await Promise.all([
-    getJson<WikiPages>('Wikipedia', wiki, problems, signal),
-    getJson<WikiPages>('Wikimedia Commons', commons, problems, signal),
-    kind === 'photo' ? getJson<{ results: OpenverseResult[] }>('Openverse', openverse, problems, signal) : Promise.resolve(null),
-  ])
-  return { pictures: rankPictures([w ? parseWikipedia(w) : [], c ? parseCommons(c) : [], o ? parseOpenverse(o) : []]), problems }
+  // Photos: real photographs. Diagrams: drawings and illustrations (where most diagrams are filed).
+  const params = new URLSearchParams({ q, page_size: '12', mature: 'false', category: kind === 'diagram' ? 'illustration' : 'photograph' })
+  const data = await getJson<{ results: OpenverseResult[] }>('Openverse', 'https://api.openverse.org/v1/images/?' + params, problems, signal)
+  return { pictures: rankPictures(data ? parseOpenverse(data) : []), problems }
 }
 
 /** Downloads the picture and stores it inside the card, so it works offline. */
@@ -202,5 +131,3 @@ export async function downloadPicture(p: Picture): Promise<{ image: string; cred
   return { image: await imageToDataUrl(typed, 900), credit: creditOf(p) }
 }
 
-/** Which Wikipedia to search: the language of the card's words ("pl-PL" → "pl"), English by default. */
-export const wikiLang = (speechLang?: string) => (speechLang || 'en').slice(0, 2).toLowerCase()

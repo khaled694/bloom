@@ -5,9 +5,8 @@ import { creditOf, downloadPicture, pictureQuery, searchPictures, type Picture, 
 import { notify } from '../store/ui'
 
 /** Search free picture libraries for a word and put the chosen picture on the card. */
-export function PictureSearchDialog({ query, lang = 'en', onPick, onClose }: {
+export function PictureSearchDialog({ query, onPick, onClose }: {
   query: string
-  lang?: string
   onPick: (image: string, credit: string) => void
   onClose: () => void
 }) {
@@ -26,7 +25,7 @@ export function PictureSearchDialog({ query, lang = 'en', onPick, onClose }: {
     const c = new AbortController()
     ctrl.current = c
     setBusy(true)
-    const found = await searchPictures({ query: q, kind: k, lang, signal: c.signal })
+    const found = await searchPictures({ query: q, kind: k, signal: c.signal })
     if (!c.signal.aborted) { setBroken(new Set()); setResults(found.pictures); setProblems(found.problems); setBusy(false) }
   }
   // Search straight away for the card's word.
@@ -61,7 +60,7 @@ export function PictureSearchDialog({ query, lang = 'en', onPick, onClose }: {
       </form>
 
       <div aria-live="polite" className="small muted" style={{ margin: '10px 0' }}>
-        {busy ? 'Searching Wikipedia, Wikimedia Commons and Openverse…' : results ? `${results.length - broken.size} pictures found. Pick one to save it on the card.` : ''}
+        {busy ? 'Searching Openverse (Wikimedia Commons, Flickr, museums…)' : results ? `${results.length - broken.size} pictures found. Pick one to save it on the card.` : ''}
       </div>
 
       {results && !results.length && !busy && (

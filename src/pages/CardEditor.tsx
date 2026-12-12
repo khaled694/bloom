@@ -10,7 +10,6 @@ import { notify } from '../store/ui'
 import type { Card } from '../db/types'
 import { subjectLang } from '../lib/speech'
 import { SpeakButton } from '../components/Speak'
-import { wikiLang } from '../lib/pictures'
 
 export default function CardEditor() {
   const { id } = useParams()
@@ -31,7 +30,6 @@ export default function CardEditor() {
   const [tags, setTags] = useState('')
   const [flip, setFlip] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
-  const pictureLang = wikiLang(subjectLang(subjects?.find((s) => s.id === subjectId)))
 
   useEffect(() => {
     if (isNew) return
@@ -78,10 +76,10 @@ export default function CardEditor() {
           ) : (
             <button type="button" className="link" onClick={() => setShowCode(true)}><Code size={16} />Add a code block</button>
           )}
-          <ImageField label="Picture on the front (optional)" value={imageFront} onChange={setImageFront} searchFor={front} lang={pictureLang} credit={imageCredit} onCredit={setImageCredit} />
+          <ImageField label="Picture on the front (optional)" value={imageFront} onChange={setImageFront} searchFor={front} credit={imageCredit} onCredit={setImageCredit} />
           <label className="field"><span>Back · answer</span><textarea value={back} onChange={(e) => setBack(e.target.value)} placeholder="Write a short, clear answer…" /></label>
           <label className="field"><span>Example (optional)</span><input value={example} onChange={(e) => setExample(e.target.value)} placeholder="A sentence that uses it" /></label>
-          <ImageField label="Picture on the back (optional)" value={imageBack} onChange={setImageBack} searchFor={front} lang={pictureLang} credit={imageCredit} onCredit={setImageCredit} />
+          <ImageField label="Picture on the back (optional)" value={imageBack} onChange={setImageBack} searchFor={front} credit={imageCredit} onCredit={setImageCredit} />
           <label className="field"><span>Tags (comma separated)</span><input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="ospf, area-0" /></label>
           <div className="row wrap">
             <button className="btn" type="submit"><Check size={17} />Save card</button>

@@ -12,7 +12,7 @@ import { notify } from '../store/ui'
 import { subjectLang } from '../lib/speech'
 import { openExternal } from '../lib/updates'
 import { explainError } from '../lib/notion/client'
-import { extractFromBlocks, guessMapping, mapRow, RULE_LABEL, type Candidate } from '../lib/notion/extract'
+import { extractFromBlocks, guessMapping, mapRow, RULE_LABEL, type Candidate, type Rule } from '../lib/notion/extract'
 import { databaseTitle, pageTitle } from '../lib/notion/text'
 import type { NotionDatabase, NotionPage } from '../lib/notion/types'
 import { notionApi, useNotion } from '../lib/notion/service'
@@ -270,6 +270,7 @@ function SourceForm({ source, found, subjects, onClose }: { source?: Source; fou
   const [newName, setNewName] = useState(title)
   const [mode, setMode] = useState<Source['mode']>(source?.mode ?? 'inbox')
   const [includeSubpages, setIncludeSubpages] = useState(source?.includeSubpages ?? false)
+  const [rules, setRules] = useState<string[] | undefined>(source?.rules)
   const [writeBack, setWriteBack] = useState(source?.writeBack ?? kind === 'database')
   const [db0, setDb0] = useState<NotionDatabase | null>(null)
   const [mapping, setMapping] = useState<DatabaseMapping | undefined>(source?.mapping)
@@ -301,7 +302,19 @@ function SourceForm({ source, found, subjects, onClose }: { source?: Source; fou
   }, [kind, notionId, source?.mapping])
 
   // Database previews are re-mapped whenever you change a column.
-  const shownPreview = useMemo(() => (kind === 'database' && rows && mapping ? rows.map((r) => mapRow(r, mapping)).filter((c): c is Candidate => !!c) : preview), [kind, rows, mapping, preview])
+  const allFound = useMemo(() => (kind === 'database' && rows && mapping ? rows.map((r) => mapRow(r, mapping)).filter((c): c is Candidate => !!c) : preview), [kind, rows, mapping, preview])
+  const shownPreview = useMemo(() => (kind === 'page' && rules && allFound ? allFound.filter((c) => rules.includes(c.rule)) : allFound), [kind, rules, allFound])
+  // How many cards each pattern found on this page, so you can switch noisy ones off.
+  const ruleCounts = useMemo(() => {
+    const m = new Map<Rule, number>()
+    for (const c of allFound ?? []) m.set(c.rule, (m.get(c.rule) ?? 0) + 1)
+    return [...m.entries()]
+  }, [allFound])
+  const toggleRule = (r: Rule) => setRules((cur) => {
+    const on = cur ?? ruleCounts.map(([k]) => k as string)
+    const next = on.includes(r) ? on.filter((x) => x !== r) : [...on, r]
+    return next
+  })
 
   const columns = db0 ? Object.entries(db0.properties) : []
   const statusOptions = mapping?.status ? ((db0?.properties[mapping.status]?.select ?? db0?.properties[mapping.status]?.status)?.options.map((o) => o.name) ?? []) : []
@@ -319,6 +332,7 @@ function SourceForm({ source, found, subjects, onClose }: { source?: Source; fou
       provider: 'notion', notionId, kind, title, subjectId: target,
       mode: kind === 'database' ? mode : 'inbox',
       includeSubpages: kind === 'page' && includeSubpages,
+      rules: kind === 'page' ? rules : undefined,
       mapping: kind === 'database' ? mapping : undefined,
       writeBack: kind === 'database' && writeBack && !!mapping?.status,
       fillMissing,
@@ -329,7 +343,7 @@ function SourceForm({ source, found, subjects, onClose }: { source?: Source; fou
       createdAt: source?.createdAt ?? Date.now(),
     }
     // A different subject or columns means reading everything again.
-    if (source && (source.subjectId !== target || JSON.stringify(source.mapping) !== JSON.stringify(mapping) || source.includeSubpages !== data.includeSubpages)) data.lastSyncedAt = undefined
+    if (source && (source.subjectId !== target || JSON.stringify(source.mapping) !== JSON.stringify(mapping) || source.includeSubpages !== data.includeSubpages || JSON.stringify(source.rules) !== JSON.stringify(data.rules))) data.lastSyncedAt = undefined
     await db.sources.put(data)
     onClose()
     await sync({ sourceId: data.id })
@@ -410,6 +424,15 @@ function SourceForm({ source, found, subjects, onClose }: { source?: Source; fou
           {!shownPreview && !error && <p className="muted"><Loader2 size={16} className="spin" aria-hidden /> Reading from Notion…</p>}
           {shownPreview && (
             <>
+              {kind === 'page' && ruleCounts.length > 0 && (
+                <div className="row wrap" role="group" aria-label="Patterns to use on this page" style={{ gap: 6, marginBottom: 10 }}>
+                  {ruleCounts.map(([r, n]) => (
+                    <button key={r} type="button" className="pill" aria-pressed={!rules || rules.includes(r)} onClick={() => toggleRule(r)}>
+                      {RULE_LABEL[r]} ({n})
+                    </button>
+                  ))}
+                </div>
+              )}
               <p className="small muted">Bloom found <strong>{shownPreview.length}</strong> {shownPreview.length === 1 ? 'card' : 'cards'}{kind === 'page' && includeSubpages ? ' on this page (sub-pages are read when it syncs)' : ''}.</p>
               <div className="stack" style={{ gap: 8, marginTop: 10, maxHeight: 320, overflow: 'auto' }}>
                 {shownPreview.slice(0, 6).map((c) => (

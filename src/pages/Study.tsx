@@ -19,6 +19,8 @@ const RATE_CLASS: Record<Rate, string> = { 1: 'r-again', 2: 'r-hard', 3: 'r-good
 export default function Study() {
   const [params] = useSearchParams()
   const subjectId = params.get('subject') ?? undefined
+  // ?cards=id,id studies just those cards (e.g. the ones you've just added from the inbox).
+  const cardIds = params.get('cards')
   const settings = useSettings()
   const open = useUI((s) => s.open)
   const nav = useNavigate()
@@ -34,10 +36,11 @@ export default function Study() {
   const dragStart = useRef<number | null>(null)
 
   useEffect(() => {
-    studyQueue({ subjectId, newPerDay: settings.newPerDay }).then(setQueue)
+    if (cardIds) db.cards.bulkGet(cardIds.split(',')).then((cs) => setQueue(cs.filter((c): c is Card => !!c && !c.suspended)))
+    else studyQueue({ subjectId, newPerDay: settings.newPerDay }).then(setQueue)
     db.subjects.toArray().then((s) => setSubjects(Object.fromEntries(s.map((x) => [x.id, x]))))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [subjectId])
+  }, [subjectId, cardIds])
 
   const card = queue?.[idx]
   const done = queue !== null && idx >= queue.length

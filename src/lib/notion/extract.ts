@@ -41,11 +41,37 @@ export const RULE_LABEL: Record<Rule, string> = {
   cloze: 'Highlighted words',
 }
 
-const LISTY = new Set(['bulleted_list_item', 'numbered_list_item', 'to_do', 'paragraph', 'callout', 'quote'])
+const LISTY = new Set(['bulleted_list_item', 'numbered_list_item', 'paragraph', 'callout', 'quote'])
+// Checkbox items are tasks ("Read the report"), not knowledge, so they never become cards.
+const TASKS = new Set(['to_do'])
 const MAX_FRONT = 90
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length
 const clean = (s: string) => s.replace(/\s+/g, ' ').replace(/^[\s:–—=-]+|[\s:–—=-]+$/g, '').trim()
 const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+
+const MONTHS = 'jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december'
+const DAYS = 'monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun|today|tomorrow|yesterday'
+const LABEL_WORDS = 'goal|goals|team|teams|note|notes|tip|tips|primary|secondary|deadline|deadlines|official title|title|what it is|status|owner|owners|date|dates|time|day|days|week|weeks|step|steps|todo|to do|update|updates|link|links|source|sources|resource|resources|chat with|meeting|agenda|task|tasks|my target|target|budget|location|contact|email|phone|price|cost|duration|progress|already have|next|done|summary|example|examples|warning|important|reminder|projects|project|main project|side project|members|member|role|roles|channel|files|resources'
+
+/**
+ * Notes are full of labels that look like "term: meaning" but aren't knowledge:
+ * "Team: Jan, Ibrahim", "16 Nov: Kamil opened sign-ups", "15 min", "Goal: C1", "My projects: …".
+ */
+export function looksLikeLabel(front: string): boolean {
+  const f = front.replace(/^[^\p{L}\p{N}]+/u, '').replace(/[:.\s]+$/, '').trim().toLowerCase()
+  if (!f) return true
+  // "Goal: C1" — a label word before a colon
+  if (f.includes(':') && looksLikeLabel(f.split(':')[0])) return true
+  if (/^\d/.test(f)) return true // 15 min, 2026-12-01, 3 steps
+  if (new RegExp(`^(${DAYS})$`).test(f)) return true // "Monday"
+  if (new RegExp(`^(${MONTHS})\\s+\\d`).test(f)) return true // "March 3" ("16 Nov" is caught by the digit rule)
+  // The whole front is a label word ("Team", "My projects", "Official title"), not a term that starts with one ("time complexity").
+  if (new RegExp(`^(my |our |the )?(${LABEL_WORDS})$`).test(f)) return true
+  if (/^(days?|weeks?|steps?|phases?|parts?|months?|sprints?)\s*\d/.test(f)) return true // "Days 1–30 · Accuracy"
+  if (/^(chat|meeting|call|email|message)s? with\b/.test(f)) return true
+  if (/\(from |\bfrom [A-Z]/.test(front)) return true // "Goal in one line (from Kamil)"
+  return false
+}
 
 /** "term – meaning", "term: meaning", "term = meaning", "term -> meaning". Returns null if it doesn't look like a pair. */
 export function splitPair(text: string, strict: boolean): [string, string] | null {
@@ -92,10 +118,13 @@ function cloze(rich: RichText[]): [string, string] | null {
   return [front, answer]
 }
 
+const FRONT_COL = /^(word|words|term|terms|front|question|phrase|phrases|vocab|vocabulary|english|concept|expression|idiom|abbreviation|acronym|command|formula|symbol|key)/i
+const BACK_COL = /(meaning|definition|translation|answer|back|explanation|description|stands for|means)/i
+
 function columnRoles(header: string[]): { front: number; back: number; example: number } {
   const find = (re: RegExp) => header.findIndex((h) => re.test(h))
-  const front = Math.max(0, find(/^(word|term|front|question|phrase|vocab|english|concept|name)/i))
-  let back = find(/(meaning|definition|translation|answer|back|explanation|description)/i)
+  const front = Math.max(0, find(FRONT_COL))
+  let back = find(BACK_COL)
   if (back < 0 || back === front) back = front === 0 ? 1 : 0
   const example = find(/(example|sentence|usage|context)/i)
   return { front, back, example: example === front || example === back ? -1 : example }
@@ -111,10 +140,34 @@ function push(ctx: Ctx, node: BlockNode, rule: Rule, front: string, back: string
   front = front.trim()
   back = back.trim()
   if (!front || !back || front.length > (rule === 'cloze' || rule === 'qa' || rule === 'toggle' ? 400 : MAX_FRONT)) return
+  if ((rule === 'pair' || rule === 'bold' || rule === 'table' || rule === 'nested') && looksLikeLabel(front)) return
   const id = norm(front)
   if (!id || ctx.seen.has(id)) return
   ctx.seen.add(id)
   ctx.out.push({ key, front, back, example: example?.trim() || undefined, rule, pageId: ctx.pageId, edited: node.edited })
+}
+
+/** Share of a block's own text that is links. */
+const linkShare = (rich: RichText[]) => {
+  const all = rich.reduce((n, r) => n + r.plain_text.length, 0)
+  return all ? rich.reduce((n, r) => n + (r.href ? r.plain_text.length : 0), 0) / all : 0
+}
+
+/** A list of links (resources, bookmarks) isn't something to memorise. */
+function mostlyLinks(nodes: BlockNode[]): boolean {
+  let all = 0
+  let linked = 0
+  const visit = (list: BlockNode[]) => {
+    for (const n of list) {
+      for (const r of n.rich) {
+        all += r.plain_text.length
+        if (r.href) linked += r.plain_text.length
+      }
+      visit(n.children)
+    }
+  }
+  visit(nodes)
+  return all > 0 && linked / all > 0.25
 }
 
 function walk(nodes: BlockNode[], ctx: Ctx) {
@@ -124,7 +177,8 @@ function walk(nodes: BlockNode[], ctx: Ctx) {
 
     // ▸ Toggles (including toggle headings): title is the question, content is the answer.
     if (n.type === 'toggle' || (n.type.startsWith('heading_') && n.toggleable)) {
-      if (n.text && n.children.length) {
+      if (n.children.length && mostlyLinks(n.children)) continue // a resource list: don't look inside
+      if (n.text && n.children.length && !looksLikeLabel(n.text)) {
         push(ctx, n, 'toggle', n.text, blocksToText(n.children))
         continue // what's inside belongs to this card
       }
@@ -135,6 +189,9 @@ function walk(nodes: BlockNode[], ctx: Ctx) {
       const rows = n.children.filter((r) => r.cells && r.cells.length >= 2)
       if (!rows.length) continue
       const header = n.header ? rows[0].cells!.map(plain) : []
+      // Only tables whose columns say what they hold (Word, Term, Meaning, Definition…) become cards.
+      // Schedules and plans ("Time | Activity", "Day | Assignment") are skipped.
+      if (!header.some((h) => FRONT_COL.test(h) || BACK_COL.test(h))) continue
       const roles = columnRoles(header)
       for (const row of n.header ? rows.slice(1) : rows) {
         const cells = row.cells!.map(plain)
@@ -156,6 +213,8 @@ function walk(nodes: BlockNode[], ctx: Ctx) {
       }
     }
 
+    if (TASKS.has(n.type)) continue
+    if (linkShare(n.rich) > 0.25) continue // "[TED-Ed](…) — clips": a bookmark, not a term
     if (!LISTY.has(n.type) || !n.text) {
       if (n.children.length && n.type !== 'child_page' && n.type !== 'child_database') walk(n.children, ctx)
       continue

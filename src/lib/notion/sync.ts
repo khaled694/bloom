@@ -128,6 +128,8 @@ export async function syncSource(api: NotionApi, source: Source, opts: SyncOptio
   } else {
     const r = await fromPages(api, source, opts, report)
     ;({ candidates, complete } = r)
+    // Only the patterns you chose for this page.
+    if (source.rules) candidates = candidates.filter((c) => source.rules!.includes(c.rule))
     if (r.newest > newest) newest = r.newest
   }
 

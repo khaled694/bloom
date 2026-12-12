@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { BookOpen, Check, ImagePlus, Images, Loader2, Plug, RefreshCw, Trash2, X } from 'lucide-react'
+import { BookOpen, Check, ImagePlus, Play, Images, Loader2, Plug, RefreshCw, Trash2, X } from 'lucide-react'
 import { db } from '../db/db'
 import type { InboxItem, Subject } from '../db/types'
 import { useSubjects } from '../hooks/data'
@@ -10,7 +10,7 @@ import { PictureSearchDialog } from '../components/PictureSearch'
 import { SpeakButton } from '../components/Speak'
 import { notify } from '../store/ui'
 import { subjectLang } from '../lib/speech'
-import { downloadPicture, searchPictures, wikiLang } from '../lib/pictures'
+import { downloadPicture, searchPictures } from '../lib/pictures'
 import { RULE_LABEL, type Rule } from '../lib/notion/extract'
 import { approveInbox, discardInbox, fillInbox } from '../lib/notion/sync'
 import { lookupEnglish } from '../lib/dictionary'
@@ -24,6 +24,9 @@ export default function Inbox() {
   const [filter, setFilter] = useState('')
   const [busyAll, setBusyAll] = useState<string | null>(null)
   const [confirmAll, setConfirmAll] = useState(false)
+  // Cards added in this visit, so you can study them straight away instead of waiting for them in the queue.
+  const [added, setAdded] = useState<string[]>([])
+  const onAdded = (id: string) => setAdded((a) => [...a, id])
 
   const shown = useMemo(() => (items ?? []).filter((i) => !filter || i.subjectId === filter), [items, filter])
   const groups = useMemo(() => {
@@ -40,7 +43,7 @@ export default function Inbox() {
     setConfirmAll(false)
     const ready = shown.filter((i) => i.front.trim() && (i.back.trim() || i.imageFront))
     setBusyAll('Adding cards…')
-    for (const i of ready) await approveInbox(i)
+    for (const i of ready) onAdded(await approveInbox(i))
     setBusyAll(null)
     const left = shown.length - ready.length
     notify(`${ready.length} ${ready.length === 1 ? 'card' : 'cards'} added${left ? `. ${left} still need an answer` : ''}`)
@@ -53,8 +56,7 @@ export default function Inbox() {
     const problems = new Set<string>()
     for (const [n, i] of todo.entries()) {
       setBusyAll(`Finding pictures ${n + 1} of ${todo.length}…`)
-      const lang = wikiLang(subjectLang(subjects?.find((s) => s.id === i.subjectId)))
-      const found = await searchPictures({ query: i.front, lang })
+      const found = await searchPictures({ query: i.front })
       found.problems.forEach((p) => problems.add(p))
       // If the best match won't download, try the next ones (they often come from another library).
       for (const pic of found.pictures.slice(0, 4)) {
@@ -100,6 +102,13 @@ export default function Inbox() {
         </div>
       </div>
 
+      {added.length > 0 && (
+        <div className="card flat row wrap between" role="status" style={{ marginBottom: 16, padding: 14 }}>
+          <span><strong>You added {added.length} {added.length === 1 ? 'card' : 'cards'}.</strong> <span className="muted">Study {added.length === 1 ? 'it' : 'them'} now while {added.length === 1 ? 'it’s' : 'they’re'} fresh.</span></span>
+          <Link className="btn" to={`/study?cards=${added.join(',')}`}><Play size={17} aria-hidden />Study them now</Link>
+        </div>
+      )}
+
       {!items.length ? (
         <div className="empty">
           <p><strong>Your inbox is empty.</strong></p>
@@ -128,7 +137,7 @@ export default function Inbox() {
               <section key={context} aria-label={context}>
                 <h2 className="small muted eyebrow" style={{ marginBottom: 10 }}>{context}</h2>
                 <div className="stack" style={{ gap: 10 }}>
-                  {list.map((i) => <InboxRow key={i.id} item={i} subjects={subjects ?? []} />)}
+                  {list.map((i) => <InboxRow key={i.id} item={i} subjects={subjects ?? []} onAdded={onAdded} />)}
                 </div>
               </section>
             ))}
@@ -149,7 +158,7 @@ export default function Inbox() {
   )
 }
 
-function InboxRow({ item, subjects }: { item: InboxItem; subjects: Subject[] }) {
+function InboxRow({ item, subjects, onAdded }: { item: InboxItem; subjects: Subject[]; onAdded: (id: string) => void }) {
   const [front, setFront] = useState(item.front)
   const [back, setBack] = useState(item.back)
   const [example, setExample] = useState(item.example ?? '')
@@ -197,13 +206,12 @@ function InboxRow({ item, subjects }: { item: InboxItem; subjects: Subject[] }) 
         </select>
         <div className="row" style={{ gap: 8 }}>
           <button className="iconbtn" aria-label={`Discard ${front}`} title="Discard (it won’t come back)" onClick={async () => { await discardInbox(item); notify('Discarded') }}><Trash2 size={17} /></button>
-          <button className="btn" disabled={!ready} title={ready ? undefined : 'Add an answer first'} onClick={async () => { await approveInbox(item, { front, back, example: example || undefined, subjectId }); notify(`Added to ${subject?.name ?? 'your subject'}`) }}><Check size={17} aria-hidden />Add</button>
+          <button className="btn" disabled={!ready} title={ready ? undefined : 'Add an answer first'} onClick={async () => { onAdded(await approveInbox(item, { front, back, example: example || undefined, subjectId })); notify(`Added to ${subject?.name ?? 'your subject'}`) }}><Check size={17} aria-hidden />Add</button>
         </div>
       </div>
       {picking && (
         <PictureSearchDialog
           query={front}
-          lang={wikiLang(lang)}
           onClose={() => setPicking(false)}
           onPick={(image, credit) => db.inbox.update(item.id, { imageFront: image, imageCredit: credit })}
         />
