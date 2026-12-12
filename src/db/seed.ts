@@ -89,12 +89,18 @@ export async function seedSampleData(now = Date.now()) {
   })
 }
 
-export async function ensureSeeded() {
-  const KEY = 'bloom-seeded-v1'
-  if (localStorage.getItem(KEY)) return
-  const count = await db.subjects.count()
-  if (count === 0) await seedSampleData()
-  localStorage.setItem(KEY, '1')
+let seeding: Promise<void> | null = null
+
+/** Adds the sample subjects on first launch. Runs once even if called twice at the same time. */
+export function ensureSeeded(): Promise<void> {
+  seeding ??= (async () => {
+    const KEY = 'bloom-seeded-v1'
+    if (localStorage.getItem(KEY)) return
+    const count = await db.subjects.count()
+    if (count === 0) await seedSampleData()
+    localStorage.setItem(KEY, '1')
+  })()
+  return seeding
 }
 
 export async function removeSampleData() {
@@ -109,16 +115,19 @@ export async function removeSampleData() {
 }
 
 export async function exportAll() {
-  const [subjects, cards, logs, exams, goals] = await Promise.all([
-    db.subjects.toArray(), db.cards.toArray(), db.logs.toArray(), db.exams.toArray(), db.goals.toArray(),
+  const [subjects, cards, logs, exams, goals, sources, inbox] = await Promise.all([
+    db.subjects.toArray(), db.cards.toArray(), db.logs.toArray(), db.exams.toArray(), db.goals.toArray(), db.sources.toArray(), db.inbox.toArray(),
   ])
-  return { app: 'bloom', version: 1, exportedAt: new Date().toISOString(), subjects, cards, logs, exams, goals }
+  // The Notion key is never part of a backup: it lives in Windows Credential Manager.
+  return { app: 'bloom', version: 2, exportedAt: new Date().toISOString(), subjects, cards, logs, exams, goals, sources, inbox }
 }
 
 export async function importAll(data: Awaited<ReturnType<typeof exportAll>>) {
   if (data?.app !== 'bloom') throw new Error('This file is not a Bloom export.')
-  await db.transaction('rw', [db.subjects, db.cards, db.logs, db.exams, db.goals], async () => {
-    await Promise.all([db.subjects.clear(), db.cards.clear(), db.logs.clear(), db.exams.clear(), db.goals.clear()])
+  await db.transaction('rw', [db.subjects, db.cards, db.logs, db.exams, db.goals, db.sources, db.inbox], async () => {
+    await Promise.all([db.subjects.clear(), db.cards.clear(), db.logs.clear(), db.exams.clear(), db.goals.clear(), db.sources.clear(), db.inbox.clear()])
+    await db.sources.bulkAdd(data.sources ?? [])
+    await db.inbox.bulkAdd(data.inbox ?? [])
     await db.subjects.bulkAdd(data.subjects)
     await db.cards.bulkAdd(data.cards)
     await db.logs.bulkAdd(data.logs)

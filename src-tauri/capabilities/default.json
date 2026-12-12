@@ -22,6 +22,47 @@
         },
         {
           "url": "https://*.githubusercontent.com/*"
+        },
+        {
+          "url": "https://www.notion.so/*"
+        },
+        {
+          "url": "https://notion.so/*"
+        },
+        {
+          "url": "https://*.wikipedia.org/*"
+        },
+        {
+          "url": "https://commons.wikimedia.org/*"
+        },
+        {
+          "url": "https://*.openverse.org/*"
+        },
+        {
+          "url": "https://www.flickr.com/*"
+        }
+      ]
+    },
+    {
+      "identifier": "http:default",
+      "allow": [
+        {
+          "url": "https://api.notion.com/*"
+        },
+        {
+          "url": "https://*.wikipedia.org/*"
+        },
+        {
+          "url": "https://commons.wikimedia.org/*"
+        },
+        {
+          "url": "https://upload.wikimedia.org/*"
+        },
+        {
+          "url": "https://api.openverse.org/*"
+        },
+        {
+          "url": "https://api.dictionaryapi.dev/*"
         }
       ]
     }

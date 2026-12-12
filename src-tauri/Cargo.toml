@@ -1,6 +1,6 @@
 [package]
 name = "bloom"
-version = "0.3.0"
+version = "0.4.0"
 description = "Bloom — where knowledge grows"
 authors = ["Khaled Darwesh"]
 license = ""
@@ -28,3 +28,14 @@ tauri-plugin-log = "2"
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-clipboard-manager = "2"
 tauri-plugin-opener = "2"
+tauri-plugin-http = "2"
+
+# Secrets (the Notion key) go to the operating system's own password store.
+[target.'cfg(windows)'.dependencies]
+keyring = { version = "3", features = ["windows-native"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3", features = ["apple-native"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3", features = ["linux-native"] }

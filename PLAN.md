@@ -32,6 +32,20 @@ Bloom is a local-first learning app for Windows (mobile later): flashcards with 
 - Import flashcards and question banks from CSV / TSV / Excel paste / JSON
 - Update check: the Windows app tells you when a new release is out and downloads it in one click
 
+## Done in v0.4
+- Notion connection (Windows app): you choose which pages and databases Bloom reads and which subject each feeds
+- Bloom's own extraction engine, no AI needed: database rows, toggles, "term – meaning" lists, nested lists, tables, Q/A, question headings, bold terms, highlighted words → cards
+- Incremental sync with stable Notion ids: edits update the same card and keep progress; removed items pause their card
+- Inbox to check new finds (or "add directly" for databases); discarded items don't come back
+- Status written back to Notion (Learning / Known) once a word has been studied in Bloom
+- Empty meanings filled from the free dictionary for English subjects
+- Picture search (Wikipedia, Wikimedia Commons, Openverse; photos or diagrams) with credits, in the card editor and the inbox
+- Notion key kept in Windows Credential Manager; demo workspace in the browser version
+
+## Next (v0.5)
+- Optional, pluggable AI helper for free-form notes (a free local model via Ollama, or Claude / OpenAI with your own key). Bloom keeps working fully without it
+- Mermaid diagrams on cards; more Notion block types (synced blocks, inline databases as sources)
+
 ## Later
 - Silent auto-install of updates (needs a signing key stored as a GitHub secret)
 - Real recorded pronunciations from the dictionary when online

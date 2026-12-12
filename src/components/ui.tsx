@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { X } from 'lucide-react'
@@ -24,8 +25,15 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
     window.addEventListener('keydown', onKey)
     return () => { window.removeEventListener('keydown', onKey); prev?.focus?.() }
   }, [onClose])
-  return (
-    <div className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
+  // Rendered at the end of <body> (a portal), so a dialog opened inside a form is never a form inside a form.
+  // React still bubbles events through portals, so keys and submits are stopped from reaching the page behind.
+  return createPortal(
+    <div
+      className="overlay"
+      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}
+      onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') onClose() }}
+      onSubmit={(e) => e.stopPropagation()}
+    >
       <div ref={ref} className="modal" role="dialog" aria-modal="true" aria-label={title} style={wide ? { width: 'min(760px, 100%)' } : undefined}>
         <div className="row between" style={{ marginBottom: 6 }}>
           <h2>{title}</h2>
@@ -33,7 +41,8 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 
@@ -57,4 +66,14 @@ export function SubjectTile({ subject, due, fresh = 0, progress, to }: { subject
 
 export function Empty({ children }: { children: ReactNode }) {
   return <div className="empty">{children}</div>
+}
+
+/** A labelled on/off switch with a line of help text. */
+export function Toggle({ label, help, value, onChange }: { label: string; help: string; value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <div className="settings-item">
+      <div><strong>{label}</strong><p className="small muted">{help}</p></div>
+      <button className="switch" role="switch" aria-checked={value} aria-label={label} onClick={() => onChange(!value)} />
+    </div>
+  )
 }
