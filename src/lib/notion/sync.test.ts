@@ -141,3 +141,28 @@ describe('who wins when both sides change', () => {
     expect((await db.cards.get(card.id))!.back).toBe('changed in Notion')
   })
 })
+
+describe('filling examples', () => {
+  const lookup = async (w: string) => ({ word: w, meaning: 'dictionary meaning', example: `an example with ${w}`, found: true })
+
+  it('fills an empty example even when the meaning is there, without touching your meaning', async () => {
+    const api = demoWorkspace()
+    const src = await addSource({ fillMissing: true })
+    await syncSource(api, src, { lookup })
+    const grasp = (await db.inbox.toArray()).find((i) => i.front === 'grasp')!
+    expect(grasp.back).toBe('to understand something completely')
+    expect(grasp.example).toBe('an example with grasp')
+    const meticulous = (await db.inbox.toArray()).find((i) => i.front === 'meticulous')!
+    expect(meticulous.example).toBe('She keeps meticulous notes.') // yours stays
+  })
+
+  it('fills examples for items already waiting in the inbox', async () => {
+    const api = demoWorkspace()
+    const src = await addSource({ fillMissing: false })
+    await syncSource(api, src)
+    const { fillInbox } = await import('./sync')
+    const changed = await fillInbox(await db.inbox.toArray(), lookup)
+    expect(changed).toBe(2) // grasp (example) and vivid (meaning + example); meticulous already complete
+    expect((await db.inbox.toArray()).find((i) => i.front === 'vivid')?.back).toContain('dictionary meaning')
+  })
+})

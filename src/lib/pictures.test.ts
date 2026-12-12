@@ -41,3 +41,31 @@ describe('picture search', () => {
     expect(pictureQuery('What does OSPF use to pick the best path?')).toBe('OSPF best path')
   })
 })
+
+describe('word forms for the dictionary', async () => {
+  const { wordForms } = await import('./dictionary')
+  it('tries the singular and the base form', () => {
+    expect(wordForms('conjectures')).toContain('conjecture')
+    expect(wordForms('studies')).toContain('study')
+    expect(wordForms('grasped')).toContain('grasp')
+    expect(wordForms('to grasp')).toEqual(['grasp'])
+    expect(wordForms('class')).toEqual(['class'])
+  })
+})
+
+describe('picture search problems', () => {
+  it('says why a library gave nothing instead of hiding it', async () => {
+    const { searchPictures } = await import('./pictures')
+    const real = globalThis.fetch
+    globalThis.fetch = (async () => new Response('blocked', { status: 403 })) as typeof fetch
+    try {
+      const r = await searchPictures({ query: 'router' })
+      expect(r.pictures).toEqual([])
+      expect(r.problems).toEqual([
+        'Wikipedia refused the search (error 403, blocked)',
+        'Wikimedia Commons refused the search (error 403, blocked)',
+        'Openverse refused the search (error 403, blocked)',
+      ])
+    } finally { globalThis.fetch = real }
+  })
+})

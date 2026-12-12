@@ -189,11 +189,14 @@ export async function syncSource(api: NotionApi, source: Source, opts: SyncOptio
     // 4. Something new. Fill an empty meaning from the dictionary if asked to.
     let back = c.back
     let example = c.example
-    if (!back && source.fillMissing && opts.lookup && lookups < maxLookups) {
+    let lookedUp = false
+    // Fill what's missing (meaning and/or example) from the free dictionary. Your own text is never replaced.
+    if ((!back || !example) && source.fillMissing && opts.lookup && lookups < maxLookups) {
       lookups++
+      lookedUp = true
       const info = await opts.lookup(c.front)
       if (info.found) {
-        back = backFromInfo(info)
+        back = back || backFromInfo(info)
         example = example || info.example
       }
     }
@@ -206,7 +209,7 @@ export async function syncSource(api: NotionApi, source: Source, opts: SyncOptio
     } else {
       const item: InboxItem = {
         id: uid(), sourceId: source.id, subjectId: source.subjectId,
-        front: c.front, back, example, origin, rule: c.rule, context: c.context ?? source.title, createdAt: now,
+        front: c.front, back, example, origin, rule: c.rule, context: c.context ?? source.title, createdAt: now, lookedUp,
       }
       await db.inbox.add(item)
       report.inbox++
@@ -307,4 +310,22 @@ export async function removeSource(id: string) {
     await db.inbox.where('sourceId').equals(id).delete()
     await db.sources.delete(id)
   })
+}
+
+/** Fills empty meanings and examples of inbox items from the dictionary. Returns how many items changed. */
+export async function fillInbox(items: InboxItem[], lookup: (word: string) => Promise<WordInfo>, onProgress?: (done: number, total: number) => void): Promise<number> {
+  const todo = items.filter((i) => !i.back.trim() || !i.example?.trim())
+  let changed = 0
+  for (const [n, item] of todo.entries()) {
+    onProgress?.(n + 1, todo.length)
+    const info = await lookup(item.front)
+    const patch: Partial<InboxItem> = { lookedUp: true }
+    if (info.found) {
+      if (!item.back.trim()) patch.back = backFromInfo(info)
+      if (!item.example?.trim() && info.example) patch.example = info.example
+    }
+    if (patch.back || patch.example) changed++
+    await db.inbox.update(item.id, patch)
+  }
+  return changed
 }
