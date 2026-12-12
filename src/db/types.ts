@@ -120,6 +120,8 @@ export interface Source {
   rules?: string[]
   /** Things you discarded from the inbox, so they don't come back on the next sync. */
   dismissed?: string[]
+  /** The Notion edit time of each discarded item: if it's edited again in Notion, it comes back. */
+  dismissedEdits?: Record<string, string>
   mapping?: DatabaseMapping
   writeBack: boolean
   fillMissing: boolean // look up empty meanings/examples in the dictionary

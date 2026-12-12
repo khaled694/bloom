@@ -117,6 +117,8 @@ export async function syncSource(api: NotionApi, source: Source, opts: SyncOptio
   const frontsInSubject = new Map(subjectCards.map((c) => [normText(c.front), c]))
   const frontsInInbox = new Set((await db.inbox.where('subjectId').equals(source.subjectId).toArray()).map((i) => normText(i.front)))
   const dismissed = new Set(source.dismissed ?? [])
+  const dismissedEdits = { ...(source.dismissedEdits ?? {}) }
+  let undismissed = false
 
   let candidates: (Candidate & { context?: string })[]
   let complete: boolean
@@ -140,7 +142,14 @@ export async function syncSource(api: NotionApi, source: Source, opts: SyncOptio
   for (const c of candidates) {
     if (c.edited > newest) newest = c.edited
     seenKeys.add(c.key)
-    if (dismissed.has(c.key)) continue
+    if (dismissed.has(c.key)) {
+      // Discarded, but edited in Notion since then: you changed it, so suggest it again.
+      const at = dismissedEdits[c.key]
+      if (!at || at === c.edited) continue
+      dismissed.delete(c.key)
+      delete dismissedEdits[c.key]
+      undismissed = true
+    }
     const origin: CardOrigin = { provider: 'notion', sourceId: source.id, key: c.key, pageId: c.pageId, editedAt: c.edited }
 
     // 1. A card that came from this exact Notion item: keep it in step with your edits.
@@ -258,6 +267,7 @@ export async function syncSource(api: NotionApi, source: Source, opts: SyncOptio
   }
 
   await db.sources.update(source.id, {
+    ...(undismissed ? { dismissed: [...dismissed], dismissedEdits } : {}),
     mapping,
     lastSyncedAt: newest || source.lastSyncedAt,
     lastRunAt: now,
@@ -301,7 +311,12 @@ export async function approveInbox(item: InboxItem, edits: Partial<Pick<InboxIte
 export async function discardInbox(item: InboxItem) {
   await db.transaction('rw', db.sources, db.inbox, async () => {
     const source = await db.sources.get(item.sourceId)
-    if (source) await db.sources.update(source.id, { dismissed: [...new Set([...(source.dismissed ?? []), item.origin.key])] })
+    if (source) {
+      await db.sources.update(source.id, {
+        dismissed: [...new Set([...(source.dismissed ?? []), item.origin.key])],
+        dismissedEdits: { ...(source.dismissedEdits ?? {}), [item.origin.key]: item.origin.editedAt },
+      })
+    }
     await db.inbox.delete(item.id)
   })
 }
@@ -330,4 +345,15 @@ export async function fillInbox(items: InboxItem[], lookup: (word: string) => Pr
     await db.inbox.update(item.id, patch)
   }
   return changed
+}
+
+/** Forget what was discarded (one source or all), so the next full sync suggests those items again. */
+export async function restoreDiscarded(sourceId?: string): Promise<number> {
+  const sources = sourceId ? [await db.sources.get(sourceId)].filter((x): x is Source => !!x) : await db.sources.toArray()
+  let n = 0
+  for (const s of sources) {
+    n += s.dismissed?.length ?? 0
+    if (s.dismissed?.length) await db.sources.update(s.id, { dismissed: [], dismissedEdits: {} })
+  }
+  return n
 }

@@ -166,3 +166,47 @@ describe('filling examples', () => {
     expect((await db.inbox.toArray()).find((i) => i.front === 'vivid')?.back).toContain('dictionary meaning')
   })
 })
+
+describe('discarded and deleted words (Khaled’s bug report)', () => {
+  it('brings discarded words back with "Bring back" and a full sync', async () => {
+    const api = demoWorkspace()
+    const src = await addSource({})
+    await syncSource(api, src)
+    const items = await db.inbox.toArray()
+    await discardInbox(items.find((i) => i.front === 'meticulous')!)
+    await discardInbox(items.find((i) => i.front === 'vivid')!)
+    expect((await syncSource(api, await fresh(src.id), { full: true })).inbox).toBe(0) // still discarded
+
+    const { restoreDiscarded } = await import('./sync')
+    expect(await restoreDiscarded()).toBe(2)
+    const r = await syncSource(api, await fresh(src.id), { full: true })
+    expect(r.inbox).toBe(2)
+    expect((await db.inbox.toArray()).map((i) => i.front).sort()).toEqual(['grasp', 'meticulous', 'vivid'])
+  })
+
+  it('suggests a discarded word again once you edit it in Notion', async () => {
+    const api = demoWorkspace()
+    const src = await addSource({})
+    await syncSource(api, src)
+    await discardInbox((await db.inbox.toArray()).find((i) => i.front === 'vivid')!)
+    expect((await syncSource(api, await fresh(src.id))).inbox).toBe(0)
+    api.addRow('demo-vocab', 'demo-row-3', { Word: 'vivid', Meaning: 'very bright, clear and detailed', Status: 'New' })
+    const r = await syncSource(api, await fresh(src.id))
+    expect(r.inbox).toBe(1)
+    expect((await fresh(src.id)).dismissed).toEqual([])
+  })
+
+  it('only words you actually added count as "already have": deleting the card lets it come back', async () => {
+    const api = demoWorkspace()
+    const src = await addSource({})
+    await syncSource(api, src)
+    const grasp = (await db.inbox.toArray()).find((i) => i.front === 'grasp')!
+    const cardId = await approveInbox(grasp)
+    expect((await syncSource(api, await fresh(src.id), { full: true })).inbox).toBe(0) // you have it
+
+    await db.cards.delete(cardId)
+    const r = await syncSource(api, await fresh(src.id), { full: true })
+    expect(r.inbox).toBe(1)
+    expect((await db.inbox.toArray()).some((i) => i.front === 'grasp')).toBe(true)
+  })
+})

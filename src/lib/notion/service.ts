@@ -92,7 +92,9 @@ export const useNotion = create<NotionState>((set, get) => ({
 
   async sync({ sourceId, full, quiet } = {}) {
     if (!api || get().syncing) return null
-    const opts = { full, lookup: (w: string) => lookupEnglish(w) }
+    // A sync you start yourself re-checks everything (so deleted or discarded words can come back);
+    // the automatic one only reads what changed, to stay quick.
+    const opts = { full: full ?? !quiet, lookup: (w: string) => lookupEnglish(w) }
     set({ syncing: 'Notion', error: null })
     try {
       let report: SyncReport

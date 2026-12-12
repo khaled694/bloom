@@ -59,6 +59,10 @@ Bloom is a local-first learning app for Windows (mobile later): flashcards with 
 - "Study them now" after adding cards from the inbox (study only those cards)
 - Pictures come through Openverse only (photos or illustrations); it includes Wikimedia Commons, whose own image server now refuses apps
 
+## Done in v0.4.4 (bug reported by Khaled)
+- Discarding is reversible: "Discarded (N) · Bring back" in the inbox and per source; discarded items also return when edited in Notion
+- Only cards you actually add count as "already have": Sync now re-checks everything, so deleted cards come back to the inbox (auto-sync stays incremental)
+
 ## Next (v0.5)
 - Optional, pluggable AI helper for free-form notes (a free local model via Ollama, or Claude / OpenAI with your own key). Bloom keeps working fully without it
 - Mermaid diagrams on cards; more Notion block types (synced blocks, inline databases as sources)
