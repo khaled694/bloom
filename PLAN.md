@@ -53,6 +53,11 @@ Bloom is a local-first learning app for Windows (mobile later): flashcards with 
 - "Use suggested values" fixes misleading Status settings in one click
 - Plain-language message when a Notion page isn't shared with Bloom; examples wrap instead of being cut off
 
+## Done in v0.4.3 (second round of testing on the real PC)
+- Stricter rules: labels ("Team:", "Goal:"), dates, times, checkbox tasks, link lists and tables without Word/Meaning columns are no longer cards; tested against the real English and SKN MIPSA page structures
+- Per-page pattern picker with counts in the preview
+- "Study them now" after adding cards from the inbox (study only those cards)
+
 ## Next (v0.5)
 - Optional, pluggable AI helper for free-form notes (a free local model via Ollama, or Claude / OpenAI with your own key). Bloom keeps working fully without it
 - Mermaid diagrams on cards; more Notion block types (synced blocks, inline databases as sources)
